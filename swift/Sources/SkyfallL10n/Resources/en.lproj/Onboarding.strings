@@ -142,6 +142,24 @@
 "done.login" = "Start at login";
 "done.settings" = "Open Settings…";
 
+"lips.title" = "Ask without a sound";
+"lips.detail" = "Mouth it while you hold ⌃⌥L. The Lip Reader app watches your lips on this Mac and learns them in about ten minutes. Optional.";
+"lips.get.detail" = "Mouth it while you hold ⌃⌥L. This needs the free Lip Reader app, which works on this Mac only. Optional.";
+"lips.on" = "On. Hold ⌃⌥L, mouth your request, let go, then check it and press Return.";
+"lips.setUp" = "Set Up…";
+"lips.get" = "Get Lip Reader…";
+"lips.practise" = "Practise…";
+"lips.off" = "Turn Off";
+"lips.skip" = "Skip for Now";
+"lips.skipped" = "Lip reading skipped. You can set it up later in Settings, under Voice.";
+"lips.starting" = "Starting the camera…";
+"lips.recording" = "Mouth it now, then let go";
+"lips.reading" = "Reading your lips…";
+"lips.error.notRunning" = "Lip Reader isn't running. Set it up in Settings, under Voice.";
+"lips.error.notSetUp" = "Lip Reader needs its model. Open it to finish setup.";
+"lips.error.notAllowed" = "Skyfall isn't allowed in Lip Reader.";
+"lips.error.failed" = "Lip reading: %@";
+
 "error.license" = "Accept the model license first.";
 "error.busy" = "Another download is running.";
 "model.trial.failed" = "The new model didn't pass its test on this Mac.";

@@ -142,6 +142,24 @@
 "done.login" = "Uruchamiaj podczas logowania";
 "done.settings" = "Otwórz Ustawienia…";
 
+"lips.title" = "Pytaj bez słów";
+"lips.detail" = "Ułóż prośbę ustami, trzymając ⌃⌥L. Aplikacja Lip Reader czyta z ruchu warg na tym Macu i uczy się ich w około dziesięć minut. Opcjonalne.";
+"lips.get.detail" = "Ułóż prośbę ustami, trzymając ⌃⌥L. Potrzebna jest bezpłatna aplikacja Lip Reader, która działa tylko na tym Macu. Opcjonalne.";
+"lips.on" = "Włączone. Przytrzymaj ⌃⌥L, ułóż prośbę ustami, puść, sprawdź tekst i naciśnij Return.";
+"lips.setUp" = "Skonfiguruj…";
+"lips.get" = "Pobierz Lip Reader…";
+"lips.practise" = "Ćwicz…";
+"lips.off" = "Wyłącz";
+"lips.skip" = "Pomiń na razie";
+"lips.skipped" = "Pominięto czytanie z ruchu warg. Możesz je skonfigurować później w Ustawieniach, w sekcji Głos.";
+"lips.starting" = "Uruchamianie kamery…";
+"lips.recording" = "Mów teraz samymi ustami, potem puść";
+"lips.reading" = "Czytanie z ruchu warg…";
+"lips.error.notRunning" = "Lip Reader nie działa. Skonfiguruj go w Ustawieniach, w sekcji Głos.";
+"lips.error.notSetUp" = "Lip Reader potrzebuje modelu. Otwórz go, aby dokończyć konfigurację.";
+"lips.error.notAllowed" = "Skyfall nie ma zgody w Lip Reader.";
+"lips.error.failed" = "Czytanie z ruchu warg: %@";
+
 "error.license" = "Najpierw zaakceptuj licencję modelu.";
 "error.busy" = "Trwa inne pobieranie.";
 "model.trial.failed" = "Nowy model nie przeszedł testu na tym Macu.";

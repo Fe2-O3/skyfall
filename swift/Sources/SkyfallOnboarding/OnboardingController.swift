@@ -40,6 +40,7 @@ public final class OnboardingController {
     public let state: OnboardingState
     public let l10n: L10n
     public let permissions = Permissions()
+    public let lipReading = LipReading()
     public let manager: DownloadManager
     private let preparer = ModelPreparer()
 

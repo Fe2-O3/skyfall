@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Combine
 import CoreGraphics
 import SwiftUI
@@ -786,14 +787,15 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
     /// The app in front is getting the keyboard back.
     var keyboardReturns: (() -> Void)?
 
-    /// The field lies over the status line: an error is said in its place.
-    func showError(_ message: String?) {
+    /// The field lies over the status line: an error is said in its place,
+    /// and what a hold of the lip reading key is doing.
+    func showError(_ message: String?, isError: Bool = true) {
         guard message != shownError else { return }
         shownError = message
         field.placeholderAttributedString = NSAttributedString(
             string: message ?? placeholder,
             attributes: [
-                .foregroundColor: message == nil ? NSColor.placeholderTextColor : .systemRed,
+                .foregroundColor: message == nil || !isError ? NSColor.placeholderTextColor : .systemRed,
                 .font: NSFont.preferredFont(forTextStyle: .callout),
             ]
         )
@@ -861,6 +863,13 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
         // Key status alone leaves the panel as first responder, and typing
         // would go nowhere. An editor already there keeps its caret.
         if field.currentEditor() == nil { panel.makeFirstResponder(field) }
+    }
+
+    /// A guess: selected, so typing replaces it and Return sends it.
+    func prefill(_ text: String) {
+        field.stringValue = text
+        focus()
+        field.currentEditor()?.selectAll(nil)
     }
 
     /// Hide the field and give the keyboard back, if it still has it.
@@ -1088,6 +1097,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
     private var typeHotKey: GlobalHotKey?
+    private var lipHotKey: GlobalHotKey?
+    private let lipHold = LipHold()
+    /// What the hold is doing, or why it failed.
+    private var lipLine: (text: String, isError: Bool)?
     private var holdToTalkHotKey: GlobalHotKey?
     private var closedCard = ClosedCard()
     private let settings: SettingsController
@@ -1637,7 +1650,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             onClose: { [weak self] in self?.closeCard() }
         )
         card.typing = bar.typing
-        field.showError(snapshot.statusIsError ? SessionDisplay(l10n).status(snapshot) : nil)
+        if let lipLine {
+            field.showError(lipLine.text, isError: lipLine.isError)
+        } else {
+            field.showError(snapshot.statusIsError ? SessionDisplay(l10n).status(snapshot) : nil)
+        }
         let pointer = PointerPreviewView.content(of: snapshot).flatMap { content -> PointerPreviewView? in
             // Left in the middle of a line, it would float over another app.
             guard !(snapshot.paused && content.action.kind == .drag) else { return nil }
@@ -2095,6 +2112,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         typeMenuItem?.keyEquivalentModifierMask = shortcut.menuModifiers
     }
 
+    /// ⌃⌥L, while lip reading is on. The field opens with the press, which
+    /// also mutes the microphone, and says what to do.
+    private func installLipReading(_ lips: LipReading) {
+        lipHold.onPhase = { [weak self] phase in
+            guard let self else { return }
+            let key: String? = switch phase {
+            case .idle: nil
+            case .starting: "lips.starting"
+            case .recording: "lips.recording"
+            case .reading: "lips.reading"
+            }
+            lipLine = key.map { (l10n.string($0, table: .onboarding), false) }
+            renderPanels(snapshot: store.snapshot)
+        }
+        lipHold.onReading = { [weak self] in self?.field.prefill($0) }
+        lipHold.onProblem = { [weak self] problem in
+            guard let self else { return }
+            lipLine = (problem.text(l10n: l10n), true)
+            renderPanels(snapshot: store.snapshot)
+        }
+        lips.changed = { [weak self, weak lips] in self?.installLipHotKey(enabled: lips?.isOn == true) }
+        installLipHotKey(enabled: lips.isOn)
+    }
+
+    private func installLipHotKey(enabled: Bool) {
+        lipHotKey = nil
+        lipHold.cancel()
+        guard enabled else { return }
+        lipHotKey = GlobalHotKey(
+            keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(controlKey | optionKey), l10n: l10n,
+            released: { [weak self] in self?.lipHold.release() },
+            pressed: { [weak self] in
+                self?.typeOverAnything()
+                self?.lipHold.press()
+            }
+        )
+    }
+
     /// Registering a Carbon hot key captures both edges before the front app
     /// can receive Option-Space. A monitor cannot prevent the pass-through.
     private func installHoldToTalkHotKey(enabled: Bool) {
@@ -2162,6 +2217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func submitTyped(_ text: String) {
+        lipLine = nil
         typing.sent = true
         typing.submitted = true
         typing.asked = false
@@ -2182,6 +2238,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Esc: the bar folds. The microphone stays off, unless a click on the
     /// folded bar turned it off.
     private func endTyping() {
+        lipHold.cancel()
+        lipLine = nil
         let restoresMic = typing.restoresMic
         typing = TypingMode()
         store.snapshot.dismissVoiceError()
@@ -2245,6 +2303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.refreshVoice() }
             .store(in: &subscriptions)
         settings.models = controller
+        installLipReading(controller.lipReading)
         if !autopilot { installModelUpdates(controller.modelUpdater) }
         if chooseInstalledSpeechEngine() { refreshVoice() }
         if let step = controller.launchStep() { controller.show(startingAt: step) }

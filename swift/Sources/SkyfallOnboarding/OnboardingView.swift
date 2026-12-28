@@ -35,6 +35,7 @@ public struct OnboardingRootView: View {
     @State private var prepareResult: ModelPreparer.Result?
     @State private var preparing = false
     @State private var tokenDraft = ""
+    @State private var skippedLips = false
 
     public init(
         state: OnboardingState, controller: OnboardingController,
@@ -744,6 +745,11 @@ public struct OnboardingRootView: View {
                     Spacer()
                     Button(string("done.settings")) { controller.openSettings?() }
                 }
+            }
+            if skippedLips {
+                Text(string("lips.skipped")).font(.system(size: 12)).foregroundStyle(.secondary)
+            } else {
+                card { LipReadingRow(lips: controller.lipReading, l10n: l10n) { skippedLips = true } }
             }
         }
     }

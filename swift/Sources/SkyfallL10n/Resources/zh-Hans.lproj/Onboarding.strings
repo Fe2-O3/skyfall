@@ -142,6 +142,24 @@
 "done.login" = "登录时启动";
 "done.settings" = "打开设置…";
 
+"lips.title" = "无声提问";
+"lips.detail" = "按住 ⌃⌥L 并用口型说出请求。Lip Reader 应用在这台 Mac 上识别你的唇形，约十分钟即可学会。可选。";
+"lips.get.detail" = "按住 ⌃⌥L 并用口型说出请求。需要免费的 Lip Reader 应用，它只在这台 Mac 上运行。可选。";
+"lips.on" = "已开启。按住 ⌃⌥L，用口型说出请求，松开，检查文字后按回车键。";
+"lips.setUp" = "设置…";
+"lips.get" = "获取 Lip Reader…";
+"lips.practise" = "练习…";
+"lips.off" = "关闭";
+"lips.skip" = "暂时跳过";
+"lips.skipped" = "已跳过唇读。你可以稍后在“设置”的“语音”中进行设置。";
+"lips.starting" = "正在启动摄像头…";
+"lips.recording" = "现在用口型说，然后松开";
+"lips.reading" = "正在读取唇形…";
+"lips.error.notRunning" = "Lip Reader 未运行。请在“设置”的“语音”中进行设置。";
+"lips.error.notSetUp" = "Lip Reader 需要模型。请打开它完成设置。";
+"lips.error.notAllowed" = "Lip Reader 未允许 Skyfall 使用。";
+"lips.error.failed" = "唇读：%@";
+
 "error.license" = "请先接受模型许可协议。";
 "error.busy" = "另一项下载正在进行中。";
 "model.trial.failed" = "新模型未通过这台 Mac 上的测试。";

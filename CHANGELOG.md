@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Ask without a sound:** an optional last step in setup turns on lip reading. Hold ⌃⌥L,
+  mouth your request and let go: the text appears in the request field for you to check.
+  It needs the separate Lip Reader app and is off until you set it up, there or in
+  Settings under Voice.
 - **Fix:** Hold-to-talk captures Option-Space and releases the microphone when you let go,
   without typing a space into the app you are using.
 - **"Ignore sound from this Mac" works with any microphone:** until now it did nothing with a
