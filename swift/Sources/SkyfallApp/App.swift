@@ -5,6 +5,7 @@ import CoreGraphics
 import SwiftUI
 import SkyfallCore
 import SkyfallL10n
+import SkyfallLips
 import SkyfallOnboarding
 import SkyfallSession
 
@@ -1098,7 +1099,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private var typeHotKey: GlobalHotKey?
     private var lipHotKey: GlobalHotKey?
-    private let lipHold = LipHold()
+    private var lipHold: LipHold?
     /// What the hold is doing, or why it failed.
     private var lipLine: (text: String, isError: Bool)?
     private var holdToTalkHotKey: GlobalHotKey?
@@ -2115,6 +2116,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// ⌃⌥L, while lip reading is on. The field opens with the press, which
     /// also mutes the microphone, and says what to do.
     private func installLipReading(_ lips: LipReading) {
+        let lipHold = LipHold(reader: lips.reader)
+        self.lipHold = lipHold
         lipHold.onPhase = { [weak self] phase in
             guard let self else { return }
             let key: String? = switch phase {
@@ -2138,14 +2141,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func installLipHotKey(enabled: Bool) {
         lipHotKey = nil
-        lipHold.cancel()
+        lipHold?.cancel()
         guard enabled else { return }
         lipHotKey = GlobalHotKey(
             keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(controlKey | optionKey), l10n: l10n,
-            released: { [weak self] in self?.lipHold.release() },
+            released: { [weak self] in self?.lipHold?.release() },
             pressed: { [weak self] in
                 self?.typeOverAnything()
-                self?.lipHold.press()
+                self?.lipHold?.press()
             }
         )
     }
@@ -2238,7 +2241,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Esc: the bar folds. The microphone stays off, unless a click on the
     /// folded bar turned it off.
     private func endTyping() {
-        lipHold.cancel()
+        lipHold?.cancel()
         lipLine = nil
         let restoresMic = typing.restoresMic
         typing = TypingMode()

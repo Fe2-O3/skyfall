@@ -2,6 +2,7 @@ import AppKit
 import Foundation
 import SkyfallCore
 import SkyfallL10n
+import SkyfallLips
 import SkyfallSession
 import SwiftUI
 
@@ -41,6 +42,8 @@ public final class OnboardingController {
     public let l10n: L10n
     public let permissions = Permissions()
     public let lipReading = LipReading()
+    private lazy var lipPractice = LipPracticeWindow(lips: lipReading, l10n: l10n)
+    public func practiseLips() { lipPractice.show() }
     public let manager: DownloadManager
     private let preparer = ModelPreparer()
 

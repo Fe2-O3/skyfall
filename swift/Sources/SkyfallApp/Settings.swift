@@ -722,7 +722,9 @@ private struct SettingsPane: View {
             )
         }
         if let library {
-            Section { LipReadingRow(lips: library.lipReading, l10n: l10n) }
+            Section {
+                LipReadingRow(lips: library.lipReading, l10n: l10n, place: .settings, practise: library.practiseLips)
+            }
         }
         SpeechCorrectionsSection()
     }

@@ -749,7 +749,11 @@ public struct OnboardingRootView: View {
             if skippedLips {
                 Text(string("lips.skipped")).font(.system(size: 12)).foregroundStyle(.secondary)
             } else {
-                card { LipReadingRow(lips: controller.lipReading, l10n: l10n) { skippedLips = true } }
+                card {
+                    LipReadingRow(
+                        lips: controller.lipReading, l10n: l10n, place: .setup { skippedLips = true }, practise: controller.practiseLips
+                    )
+                }
             }
         }
     }

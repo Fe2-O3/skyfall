@@ -3,9 +3,11 @@
 ## Unreleased
 
 - **Ask without a sound:** an optional last step in setup turns on lip reading. Hold ⌃⌥L,
-  mouth your request and let go: the text appears in the request field for you to check.
-  It needs the separate Lip Reader app and is off until you set it up, there or in
-  Settings under Voice.
+  mouth your request in English and let go: the text appears in the request field for you
+  to check, and is never sent by itself. The camera is on only while you hold the keys, and
+  no picture leaves this Mac. Its model is a separate download (1.6 GB, 0.8 GB kept), and
+  ten minutes of practice teach it your lips. It is off until you download it, there or in
+  Settings under Voice, where you can also delete the model and your recordings.
 - **Fix:** Hold-to-talk captures Option-Space and releases the microphone when you let go,
   without typing a space into the app you are using.
 - **"Ignore sound from this Mac" works with any microphone:** until now it did nothing with a
