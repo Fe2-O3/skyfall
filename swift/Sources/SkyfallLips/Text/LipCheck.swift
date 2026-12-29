@@ -20,6 +20,8 @@ public enum LipCheck {
     /// A first guess this far ahead of the second is not compared with the others: one question, not five.
     static let clearLead = 0.2
     static let weight = 0.2
+    /// The model may still have to load, which takes a minute on a Mac short of memory. The reading does not wait for that.
+    static let patience: Duration = .seconds(3)
 
     /// How much sense each sentence makes, 0 to 1; nil when there is no model to ask.
     public typealias Sense = @Sendable ([String]) async -> [Double]?
@@ -36,9 +38,27 @@ public enum LipCheck {
     }
 
     /// With the check when it answers, else by the rules in `LipText`. App names are written as they are in any case.
-    static func best(of guesses: [LipGuess], apps: [String], sense: Sense?) async -> (text: String, sure: Bool) {
+    static func best(
+        of guesses: [LipGuess], apps: [String], sense: Sense?, patience: Duration = patience
+    ) async -> (text: String, sure: Bool) {
         var checked: (text: String, sure: Bool)?
-        if let sense { checked = await choose(guesses, sense: sense) }
+        if let sense { checked = await choose(guesses) { await answer(to: $0, sense: sense, patience: patience) } }
         return (LipText.best(of: checked.map { [$0.text] } ?? guesses.map(\.text), apps: apps), checked?.sure ?? true)
+    }
+
+    /// The model's answer, or nil when it takes longer than `patience`.
+    private static func answer(to sentences: [String], sense: @escaping Sense, patience: Duration) async -> [Double]? {
+        let (answers, first) = AsyncStream.makeStream(of: [Double]?.self)
+        let asking = Task { first.yield(await sense(sentences)) }
+        let limit = Task {
+            try? await Task.sleep(for: patience)
+            first.yield(nil)
+        }
+        defer {
+            asking.cancel()
+            limit.cancel()
+        }
+        for await answer in answers { return answer }
+        return nil
     }
 }

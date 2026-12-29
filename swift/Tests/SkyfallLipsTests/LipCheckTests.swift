@@ -39,4 +39,14 @@ import Testing
         let doubted = await LipCheck.best(of: guesses, apps: ["Safari"]) { $0.map { _ in 0.1 } }
         #expect(!doubted.sure)
     }
+
+    @Test func aSlowModelIsNotWaitedFor() async {
+        let started = ContinuousClock.now
+        let read = await LipCheck.best(of: [LipGuess(text: "open savari", score: -0.1)], apps: ["Safari"], sense: { _ in
+            try? await Task.sleep(for: .seconds(20))
+            return [0.1]
+        }, patience: .milliseconds(50))
+        #expect(read.text == "open Safari" && read.sure)
+        #expect(ContinuousClock.now - started < .seconds(5))
+    }
 }

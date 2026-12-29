@@ -2350,11 +2350,23 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             ? "Skyfall is not sure this step is harmless. It may spend, send, delete or change something." : nil
     }
 
-    /// How surely the model says yes to each question, 0 to 1; nil without a model. For the check of lip readings.
+    /// How surely the model says yes to each question, 0 to 1; nil without a model or when cancelled. A load that
+    /// was started goes on for the next time. For the check of lip readings.
     public func yes(instructions: String, questions: [String]) async -> [Double]? {
-        guard let model = await readyModel() else { return nil }
+        if modelOverride == nil { warmModel() }
+        var ready = modelOverride
+        while ready == nil {
+            let (model, isWarming) = withLock { (warmedModel, warmingModel) }
+            guard model != nil || isWarming else { return nil }
+            ready = model
+            if model == nil { do { try await Task.sleep(for: .milliseconds(20)) } catch { return nil } }
+        }
+        guard let model = ready else { return nil }
         return try? modelWork.withLock {
-            try questions.map { try model.judge(instructions: instructions, question: $0, answers: ["yes", "no"])[0] }
+            try questions.map {
+                try Task.checkCancellation()
+                return try model.judge(instructions: instructions, question: $0, answers: ["yes", "no"])[0]
+            }
         }
     }
 
