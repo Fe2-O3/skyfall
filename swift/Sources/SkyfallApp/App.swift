@@ -2153,11 +2153,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         lipHotKey = nil
         lipHold?.cancel()
         guard enabled else { return }
+        // As when listening starts: the model is there for the first reading. Setup loads it itself.
+        if onboarding?.isWindowVisible == false { (driver as? RealSession)?.warmModel() }
         lipHotKey = GlobalHotKey(
             keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(controlKey | optionKey), l10n: l10n,
             released: { [weak self] in self?.lipHold?.release() },
             pressed: { [weak self] in
                 self?.typeOverAnything()
+                (self?.driver as? RealSession)?.warmModel()
                 self?.lipHold?.press()
             }
         )
