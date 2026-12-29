@@ -788,6 +788,9 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
     /// The app in front is getting the keyboard back.
     var keyboardReturns: (() -> Void)?
 
+    /// Empty, so that the line in its place is seen.
+    func clear() { field.stringValue = "" }
+
     /// The field lies over the status line: an error is said in its place,
     /// and what a hold of the lip reading key is doing.
     func showError(_ message: String?, isError: Bool = true) {
@@ -2132,6 +2135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .reading: "lips.reading"
             }
             lipLine = key.map { (l10n.string($0, table: .onboarding), false) }
+            if phase == .starting { field.clear() }
             renderPanels(snapshot: store.snapshot)
         }
         lipHold.apps = { AppIndex.shared.spokenNames(limit: 1000) }
