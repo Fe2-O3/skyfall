@@ -8,6 +8,19 @@
   no picture leaves this Mac. Its model is a separate download (1.6 GB, 0.8 GB kept), and
   ten minutes of practice teach it your lips. It is off until you download it, there or in
   Settings under Voice, where you can also delete the model and your recordings.
+
+## 0.4.1 — 2026-12-29
+
+- **Peel Listen speech engine (optional, English only):** a 71 MB model that uses less memory
+  than Parakeet, is faster, and did better on short commands in noise in our tests. Choose it
+  in Settings › Voice or during setup. Parakeet stays the default.
+- **Settings › Models has a view for each kind of model:** the language model, speech
+  recognition and spoken replies. Speech engines are one list, where you download one and
+  change to it. Setup and Settings now say which languages Parakeet understands.
+- **Fix:** Settings › Voice no longer lets you choose a speech engine whose model is not
+  downloaded, which ended in an error.
+- **Korean:** Settings › General › Interface Language has Korean. Skyfall follows macOS
+  there, so on a Mac in Korean it is on from the start.
 - **Fix:** Hold-to-talk captures Option-Space and releases the microphone when you let go,
   without typing a space into the app you are using.
 - **"Ignore sound from this Mac" works with any microphone:** until now it did nothing with a
@@ -41,7 +54,25 @@
 - **Fix:** a scroll goes to the window you work in, not to a small helper window of the same app.
 - **Fix:** clicks open projects in IntelliJ IDEA and work in other apps that ignored them,
   and a visible row of a list gets a real mouse click.
-- **Open and quit apps in Chinese:** "打开微信", "切换到 Safari", "退出微信".
+- **More commands Skyfall won't type:** a download that is saved and then run, text decoded
+  with `base64` and run, shell commands inside `osascript`, `find … -delete`, and `diskutil`
+  commands that erase a disk.
+- **Many more commands in Chinese:** open and quit apps ("打开微信", "切换到 Safari",
+  "退出微信"), scroll, zoom, tabs and windows, copy and paste, keys, typing and searching,
+  "发送按钮在哪里", and two commands in one, such as "打开 Safari 并向下滚动". A comma after
+  "请" or "帮我" is fine.
+- **A confirmed click or text is checked again:** when the button or field is gone after you
+  confirm, or a new one like it has appeared, Skyfall cancels instead of acting on the wrong one.
+- **Fix:** when only part of a field's name matches, Skyfall asks before typing: text for
+  "shipping city" no longer goes into "Billing City".
+- **Fix:** "Click Start Test and then click End Test" does both steps. A word shared by two
+  buttons made the second one look done.
+- **Fix:** "Learn piano" clicks the Piano Lessons button on the screen instead of asking which
+  app you mean, and "Start the timer" no longer opens Time Machine.
+- **Fix:** Finder is found by its English name on a Mac in another language.
+- **Fix:** an app that was opened or quit while Skyfall runs is noticed right away.
+- **Coding agents:** Skyfall accepts MCP 2025-11-25, and a call with a missing argument
+  returns a tool error, so the agent can see it and correct the call.
 - **Fix:** Chinese labels with an icon beside them are found in apps that draw their own controls.
 
 ## 0.4.0 — 2026-12-25

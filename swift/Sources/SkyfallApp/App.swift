@@ -1997,7 +1997,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openModelSettings() {
-        settings.select(.models)
+        settings.showModels(.language)
         openSettings()
     }
 

@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import Synchronization
 import Testing
 @testable import SkyfallCore
 
@@ -149,6 +151,72 @@ import Testing
         return dir
     }
 
+    @Test("A running-only name appears and disappears without rescanning installed apps")
+    func runningNames() throws {
+        let dir = try folder(of: [("Fake", "가짜")])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let center = NotificationCenter()
+        let running = Mutex<[AppRef]>([])
+        let live = AppIndex.Live(center: center, scanDirs: [dir]) { running.withLock { $0 } }
+        let before = live.snapshot()
+        let app = AppRef(bundleId: "com.fake.finch", name: "Finch")
+        #expect(before.resolve("Finch") == .none)
+        // Removing the fixture would change the installed list on a rescan.
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("Fake.app"))
+        running.withLock { $0 = [app, AppRef(bundleId: "com.fake.Fake", name: "Other")] }
+        center.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        let during = live.snapshot()
+        #expect(during.resolve("Finch") == .found(app))
+        #expect(during.lowercasedNames.contains("finch"))
+        #expect(during.app(bundleId: "com.fake.Fake")?.name == "Fake")
+        #expect(before.app(bundleId: app.bundleId) == nil)
+
+        running.withLock { $0 = [] }
+        center.post(name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        let after = live.snapshot()
+        #expect(after.resolve("Finch") == .none)
+        #expect(!after.lowercasedNames.contains("finch"))
+        #expect(after.resolve("가짜").singleApp?.name == "Fake")
+        #expect(during.app(bundleId: app.bundleId) == app)
+    }
+
+    @Test("A second bundle makes a running name ambiguous only while both are open")
+    func runningCollision() {
+        let center = NotificationCenter()
+        let first = AppRef(bundleId: "com.fake.first", name: "Finch")
+        let second = AppRef(bundleId: "com.fake.second", name: "Finch")
+        let running = Mutex([first])
+        let live = AppIndex.Live(center: center, scanDirs: []) { running.withLock { $0 } }
+        #expect(live.snapshot().resolve("Finch") == .found(first))
+        running.withLock { $0.append(second) }
+        center.post(name: NSWorkspace.didLaunchApplicationNotification, object: nil)
+        guard case .ambiguous(let matches) = live.snapshot().resolve("Finch") else {
+            Issue.record("Expected two matching apps")
+            return
+        }
+        #expect(matches.count == 2)
+        running.withLock { $0 = [second] }
+        center.post(name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+        #expect(live.snapshot().resolve("Finch") == .found(second))
+    }
+
+    @Test("A notification during a read invalidates its result, then lookups reuse the snapshot")
+    func changeDuringRead() {
+        let center = NotificationCenter()
+        let reads = Mutex(0)
+        let live = AppIndex.Live(center: center, scanDirs: []) {
+            let count = reads.withLock { $0 += 1; return $0 }
+            if count == 1 {
+                center.post(name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+                return [AppRef(bundleId: "com.fake.finch", name: "Finch")]
+            }
+            return []
+        }
+        #expect(live.snapshot().apps.isEmpty)
+        #expect(live.snapshot().apps.isEmpty)
+        #expect(reads.withLock { $0 } == 2)
+    }
+
     @Test("A translated name is read from an app, and again from the cache")
     func localNames() throws {
         let dir = try folder(of: [("Fake", "가짜")])
@@ -167,6 +235,77 @@ import Testing
         #expect(index.apps.count == 2)
         #expect(index.resolve("siri").singleApp?.name == "Siri")
         #expect(index.named("siri")?.name == "Siri")
+    }
+
+    @Test("Exact spacing breaks a tie only when resolving the whole request")
+    func spacingCollision() {
+        let one = AppRef(bundleId: "com.fake.one", name: "NotePad")
+        let two = AppRef(bundleId: "com.fake.two", name: "Note Pad")
+        let index = AppIndex(scanDirs: [], running: [one, two])
+        #expect(index.resolve("note  pad") == .found(two))
+        #expect(index.resolve("notepad") == .found(one))
+        #expect(index.resolve("note-pad") == .ambiguous(index.apps))
+        #expect(index.named("Note Pad") == nil)
+        #expect(index.resolve("com.fake.ONE") == .found(one))
+    }
+
+    @Test("Punctuation alone only names the app spelled that way")
+    func punctuationOnly() {
+        let plus = AppRef(bundleId: "com.fake.plus", name: "++")
+        let index = AppIndex(scanDirs: [], running: [plus])
+        #expect(index.resolve("++") == .found(plus))
+        #expect(index.resolve("--") == .none)
+    }
+
+    @Test("A nickname and a translation count once per app, even after loading the scan from disk")
+    func translatedCollision() throws {
+        let dir = try folder(of: [("Safari", "사파리"), ("Other", "사파리")])
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for _ in 1...2 {
+            let index = AppIndex(scanDirs: [dir], running: [])
+            #expect(index.resolve("사파리") == .ambiguous(index.apps))
+            #expect(index.named("사파리") == nil)
+            #expect(index.isOnlyTranslated("사파리"))
+        }
+        let running = AppRef(bundleId: "com.fake.running", name: "사파리")
+        let index = AppIndex(scanDirs: [dir], running: [running])
+        #expect(index.resolve("사파리") == .found(running))
+        #expect(index.named("사파리") == running)
+        #expect(!index.isOnlyTranslated("사파리"))
+    }
+
+    @Test("Finder keeps its localized name and beats a prefix match for its English name")
+    func localizedFinder() {
+        let finder = AppRef(bundleId: "com.apple.finder", name: "访达")
+        let other = AppRef(bundleId: "com.fake.other", name: "FinderPlus")
+        let index = AppIndex(scanDirs: [], running: [finder, other])
+        #expect(index.resolve("访达") == .found(finder))
+        #expect(index.resolve("Finder") == .found(finder))
+        #expect(index.resolveHeard("Finder") == .found(finder))
+        #expect(appToOpen(in: "open Finder", index: index) == finder)
+        #expect(index.resolve("FinderPlus") == .found(other))
+    }
+
+    @Test("Only Finder gets the English name, and an app's own name still wins")
+    func finderNamePrecedence() {
+        let other = AppRef(bundleId: "com.fake.other", name: "访达")
+        #expect(AppIndex(scanDirs: [], running: [other]).resolve("Finder") == .none)
+        let finder = AppRef(bundleId: "com.apple.finder", name: "访达")
+        let exact = AppRef(bundleId: "com.fake.exact", name: "Finder")
+        let index = AppIndex(scanDirs: [], running: [finder, exact])
+        #expect(index.resolve("Finder") == .found(exact))
+        #expect(index.resolve("访达") == .found(finder))
+    }
+
+    @Test("An app mentioned in a sentence must be unique, including across bundles")
+    func duplicatesInSentence() {
+        let first = AppRef(bundleId: "com.fake.first", name: "Editor")
+        let second = AppRef(bundleId: "com.fake.second", name: "Editor")
+        let index = AppIndex(scanDirs: [], running: [first, second])
+        #expect(index.resolve("editor") == .ambiguous(index.apps))
+        #expect(appToOpen(in: "I'd like to have Editor open", index: index) == nil)
+        let single = AppIndex(scanDirs: [], running: [first, first])
+        #expect(appToOpen(in: "I'd like to have Editor open", index: single) == first)
     }
 
     @Test("A word is not the part of a name before its hyphen", arguments: ["signal", "Signal app", "signum"])
