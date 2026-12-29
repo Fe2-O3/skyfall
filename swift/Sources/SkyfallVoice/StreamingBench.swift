@@ -125,14 +125,24 @@ final class FileClock: @unchecked Sendable {
 public final class SherpaCandidate {
     public let name: String
     let library: SherpaLibrary
-    public let recognizer: SherpaRecognizer
+    let recognize: ([Float]) throws -> String
     /// One VAD per silence threshold, fed the same stream.
     public let vads: [String: SherpaVad]
 
-    public init(library: SherpaLibrary, model: SherpaModel, paths: SherpaModelPaths, vadModel: URL) throws {
+    public convenience init(library: SherpaLibrary, model: SherpaModel, paths: SherpaModelPaths, vadModel: URL) throws {
+        let recognizer = try SherpaRecognizer(library: library, model: model, paths: paths)
+        try self.init(
+            name: "sherpa-\(model.rawValue)", library: library, vadModel: vadModel, recognize: recognizer.transcribe
+        )
+    }
+
+    /// Any recognizer behind the same speech detection.
+    public init(
+        name: String, library: SherpaLibrary, vadModel: URL, recognize: @escaping ([Float]) throws -> String
+    ) throws {
         self.library = library
-        self.name = "sherpa-\(model.rawValue)"
-        self.recognizer = try SherpaRecognizer(library: library, model: model, paths: paths)
+        self.name = name
+        self.recognize = recognize
         var vads = [String: SherpaVad]()
         for (label, silence) in [("vad_200", 0.2), ("vad_300", 0.3), ("vad_500", 0.5)] {
             vads[label] = try SherpaVad(
@@ -169,7 +179,7 @@ public final class SherpaCandidate {
 
         func transcribe(_ segmentSamples: [Float], at nowMs: Double, endpointLabel: String) {
             let decodeStarted = nowMs
-            let text = (try? recognizer.transcribe(segmentSamples)) ?? ""
+            let text = (try? recognize(segmentSamples)) ?? ""
             let decodeFinished = uptimeMs() - start
             if endpoints[endpointLabel] == nil, let speechEndFeedMs {
                 endpoints[endpointLabel] = decodeStarted - speechEndFeedMs

@@ -178,7 +178,8 @@ can return to it from the privacy prompts and System Settings.
   `config/runtime.lock`.
 - **Voice (optional):** Parakeet TDT 0.6B v3 int8 + Silero VAD v5, also
   pinned in `config/models.lock`; Peel Listen 1 (71 MB, English only) can
-  take Parakeet's place; the bundle ships the sherpa-onnx c-api
+  take Parakeet's place, and so can Parakeet Mini (Core ML, English only)
+  when FluidVoice has downloaded it; the bundle ships the sherpa-onnx c-api
   dylib and its `libonnxruntime`.
 
 The first model run compiles the decode graph for the device (~25 s). With a

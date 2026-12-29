@@ -13,7 +13,7 @@ import SkyfallSession
 /// Files that are downloaded and removed together.
 public struct ModelPackage: Identifiable, Equatable, Sendable {
     public enum Kind: String, Sendable {
-        case language, voice, qwen3ASR, peelListen, tts
+        case language, voice, qwen3ASR, peelListen, parakeetMini, tts
 
         /// The speech engine that runs on it.
         public var speechEngine: VoiceEngineKind? {
@@ -21,6 +21,7 @@ public struct ModelPackage: Identifiable, Equatable, Sendable {
             case .voice: .parakeet
             case .qwen3ASR: .qwen3ASR
             case .peelListen: .peelListen
+            case .parakeetMini: .parakeetMini
             case .language, .tts: nil
             }
         }
@@ -53,6 +54,8 @@ extension OnboardingController {
             ModelPackage(kind: .voice, artifacts: lock.voice),
             ModelPackage(kind: .qwen3ASR, artifacts: lock.qwen3ASRStack),
             ModelPackage(kind: .peelListen, artifacts: lock.peelListenStack),
+            // The model is already here, so only what finds the speech is Skyfall's to get.
+            ModelPackage(kind: .parakeetMini, artifacts: hasParakeetMini() ? lock.speechDetector : []),
             ModelPackage(kind: .tts, artifacts: lock.tts),
         ].filter { !$0.artifacts.isEmpty }
     }
@@ -128,10 +131,19 @@ extension OnboardingController {
         engine == .appleSpeechAnalyzer || package(of: engine).map(hasAllFiles) == true
     }
 
+    /// True when Settings can make the engine ready: Parakeet Mini is not offered without FluidVoice's copy.
+    public func offers(_ engine: VoiceEngineKind) -> Bool {
+        engine == .appleSpeechAnalyzer || package(of: engine) != nil
+    }
+
     /// The speech engine to use when `chosen` has no model on this Mac and
     /// another one has. A download that was begun is still waited for.
     public func usableSpeechEngine(insteadOf chosen: VoiceEngineKind) -> VoiceEngineKind {
-        guard let own = package(of: chosen), status(of: own) == .notInstalled else { return chosen }
+        if let own = package(of: chosen) {
+            guard status(of: own) == .notInstalled else { return chosen }
+        } else if chosen != .parakeetMini {
+            return chosen
+        }
         return VoiceEngineKind.allCases.first { engine in
             package(of: engine).map(hasAllFiles) == true
         } ?? chosen

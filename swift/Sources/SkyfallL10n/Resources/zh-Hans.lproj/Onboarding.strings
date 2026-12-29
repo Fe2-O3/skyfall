@@ -66,6 +66,9 @@
 "voice.peelListen.title" = "Peel Listen 1";
 "voice.peelListen.detail" = "仅支持英语 · 体积小、速度快 · %@";
 "voice.peelListen.included" = "Peel Listen 包含以下文件";
+"voice.parakeetMini.title" = "Parakeet Mini";
+"voice.parakeetMini.detail" = "仅支持英语 · 使用 FluidVoice 已下载的模型 · %@";
+"voice.parakeetMini.included" = "除 Parakeet Mini 外还需要以下文件";
 "voice.apple.title" = "Apple SpeechAnalyzer";
 "voice.apple.detail" = "Apple 设备端语音识别 · 无需下载模型";
 "voice.skip.title" = "暂不使用语音";

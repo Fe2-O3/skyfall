@@ -77,6 +77,7 @@
 "models.parakeet" = "Parakeet";
 "models.qwen3" = "Qwen3-ASR 0.6B";
 "models.peel" = "Peel Listen 1";
+"models.parakeetMini" = "Parakeet Mini";
 "models.pause" = "Wstrzymaj";
 "models.pause.label" = "Wstrzymaj pobieranie: %@";
 "models.paused" = "Wstrzymano · %@ z %@";
@@ -162,6 +163,7 @@
 "voice.parakeet.detail" = "Zalecany · 25 języków europejskich, m.in. polski, angielski, hiszpański, niemiecki i francuski";
 "voice.qwen3ASR.detail" = "Mandaryński, angielski i mowa mieszana";
 "voice.peelListen.detail" = "Tylko angielski · mały i szybki";
+"voice.parakeetMini.detail" = "Tylko angielski · Core ML · używa kopii z FluidVoice";
 "voice.replies" = "Odpowiedzi";
 "voice.speak" = "Czytaj odpowiedzi";
 "voice.speak.detail" = "Skyfall czyta swoje odpowiedzi na głos.";
@@ -249,6 +251,7 @@
 "voice.language.parakeet" = "Parakeet sam rozpoznaje język. Nie rozumie chińskiego, japońskiego ani koreańskiego.";
 "voice.language.qwen3ASR" = "Qwen3-ASR automatycznie rozpoznaje mandaryński, angielski i mowę mieszaną.";
 "voice.language.peelListen" = "Peel Listen rozumie tylko angielski.";
+"voice.language.parakeetMini" = "Parakeet Mini rozumie tylko angielski.";
 "voice.language.detail" = "Za pierwszym razem macOS pobiera język. Wykrywanie ryzykownych przycisków w Skyfall zna angielski, koreański, chiński, hiszpański, polski i francuski, a natychmiastowe polecenia – angielski, hiszpański, polski i trochę koreański.";
 "voice.level" = "Poziom wejściowy";
 "voice.off" = "Nie słucha";

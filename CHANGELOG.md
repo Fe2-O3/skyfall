@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Parakeet Mini speech engine (optional, English only):** when FluidVoice has downloaded
+  its Parakeet Mini, Skyfall can listen with that copy, through Core ML. Choose it during
+  setup or in Settings › Models; without FluidVoice's copy it is not listed. Parakeet stays
+  the default.
 - **Fix:** "Make this window half as wide" says that Skyfall can't resize a window by an
   amount, instead of clicking the zoom button, which made it full screen.
 

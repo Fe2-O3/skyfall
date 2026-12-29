@@ -20,6 +20,8 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
     case qwen3ASR
     /// Peel Listen 1 (71 MB) via sherpa-onnx, English only.
     case peelListen
+    /// Fluid Parakeet Mini on Core ML, English only: the copy FluidVoice downloaded.
+    case parakeetMini
     /// Apple's on-device SpeechAnalyzer + DictationTranscriber.
     case appleSpeechAnalyzer
 
@@ -28,6 +30,7 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
         case .parakeet: return "Parakeet TDT 0.6B int8"
         case .qwen3ASR: return "Qwen3-ASR 0.6B int8"
         case .peelListen: return "Peel Listen 1 int8"
+        case .parakeetMini: return "Parakeet Mini (Core ML)"
         case .appleSpeechAnalyzer: return "Apple SpeechAnalyzer"
         }
     }
@@ -37,6 +40,7 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
         case .parakeet: return "Recommended · 25 European languages, needs a download"
         case .qwen3ASR: return "Mandarin, English and mixed speech · needs a download"
         case .peelListen: return "English only · small and fast, needs a download"
+        case .parakeetMini: return "English only · Core ML, uses FluidVoice's copy"
         case .appleSpeechAnalyzer: return "Best at the names of your apps · on this Mac, no extra model"
         }
     }

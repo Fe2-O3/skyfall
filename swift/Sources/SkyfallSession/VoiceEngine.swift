@@ -12,6 +12,8 @@ public enum VoiceEngineError: Error {
     case parakeetDirectoryMissing
     case qwen3ASRDirectoryMissing
     case peelListenDirectoryMissing
+    case parakeetMiniMissing
+    case parakeetMiniOutputMissing(String)
     case vadModelMissing
 }
 
@@ -69,6 +71,29 @@ public func peelListenDirectory(modelsRoot: URL) -> URL? {
     return complete ? directory : nil
 }
 
+/// The sherpa library and what finds the speech in the audio, without a recognizer.
+public func makeSpeechDetector(
+    modelsRoot: URL, silenceMs: Double = 300
+) throws -> (library: SherpaLibrary, segmenter: SpeechSegmenter) {
+    guard let libraryPath = sherpaLibraryPath(modelsRoot: modelsRoot) else {
+        throw VoiceEngineError.sherpaLibraryMissing
+    }
+    // The dylib loads libonnxruntime.dylib through @rpath; set the search
+    // path before dlopen, like the voice bench does.
+    setenv("DYLD_LIBRARY_PATH", sherpaLibraryDirectory(libraryPath).path, 1)
+    let library = try SherpaLibrary(path: libraryPath.path)
+    let vadModel = modelsRoot.appendingPathComponent("voice/silero_vad_v5.onnx")
+    guard FileManager.default.fileExists(atPath: vadModel.path) else {
+        throw VoiceEngineError.vadModelMissing
+    }
+    // Round 6's recommendation: 300 ms of silence closes a segment.
+    let vad = try SherpaVad(
+        library: library, vadModel: vadModel,
+        settings: VadSettings(minSilenceDuration: Float(silenceMs / 1000))
+    )
+    return (library, SpeechSegmenter(detector: vad))
+}
+
 /// The sherpa handles are used from the audio thread (VAD accept/pop), the
 /// segment queue (transcribe), and the session thread (reset) — one owner per
 /// handle at a time, by construction; the class itself carries no state.
@@ -81,13 +106,7 @@ public final class VoiceEngine: @unchecked Sendable {
     ///   segment; 300 is round 6's recommendation, the early-endpoint
     ///   measurement runs 200.
     public init(modelsRoot: URL, silenceMs: Double = 300, model: SherpaModel = .parakeet) throws {
-        guard let libraryPath = sherpaLibraryPath(modelsRoot: modelsRoot) else {
-            throw VoiceEngineError.sherpaLibraryMissing
-        }
-        // The dylib loads libonnxruntime.dylib through @rpath; set the search
-        // path before dlopen, like the voice bench does.
-        setenv("DYLD_LIBRARY_PATH", sherpaLibraryDirectory(libraryPath).path, 1)
-        library = try SherpaLibrary(path: libraryPath.path)
+        (library, segmenter) = try makeSpeechDetector(modelsRoot: modelsRoot, silenceMs: silenceMs)
 
         let modelDir: URL
         switch model {
@@ -108,16 +127,5 @@ public final class VoiceEngine: @unchecked Sendable {
             modelDir = parakeet
         }
         recognizer = try SherpaRecognizer(library: library, model: model, paths: SherpaModelPaths(directory: modelDir))
-
-        let vadModel = modelsRoot.appendingPathComponent("voice/silero_vad_v5.onnx")
-        guard FileManager.default.fileExists(atPath: vadModel.path) else {
-            throw VoiceEngineError.vadModelMissing
-        }
-        // Round 6's recommendation: 300 ms of silence closes a segment.
-        let vad = try SherpaVad(
-            library: library, vadModel: vadModel,
-            settings: VadSettings(minSilenceDuration: Float(silenceMs / 1000))
-        )
-        segmenter = SpeechSegmenter(detector: vad)
     }
 }

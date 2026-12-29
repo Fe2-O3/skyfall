@@ -42,12 +42,14 @@ final class OnboardingControllerTests: XCTestCase {
     }
 
     private func controller(
-        _ artifacts: [ModelArtifact], manager: DownloadManager = DownloadManager()
+        _ artifacts: [ModelArtifact], manager: DownloadManager = DownloadManager(),
+        hasParakeetMini: @escaping () -> Bool = { false }
     ) throws -> OnboardingController {
         try OnboardingController(
             state: OnboardingState(defaults: defaults),
             lock: try ModelsLock.parse(Self.lockText(artifacts)),
-            manager: manager
+            manager: manager,
+            hasParakeetMini: hasParakeetMini
         )
     }
 
@@ -621,6 +623,35 @@ final class OnboardingControllerTests: XCTestCase {
         XCTAssertEqual(subject.status(of: peel), .notInstalled)
         XCTAssertEqual(subject.status(of: parakeet), .installed)
         XCTAssertEqual(subject.usableSpeechEngine(insteadOf: .peelListen), .parakeet)
+    }
+
+    /// FluidVoice's model: offered only while it is there, and never downloaded.
+    func testParakeetMiniNeedsOnlyTheSpeechDetector() throws {
+        var hasMini = false
+        let subject = try controller(sharedVoiceArtifacts(), hasParakeetMini: { hasMini })
+        let parakeet = try XCTUnwrap(subject.packages.first { $0.kind == .voice })
+        XCTAssertFalse(subject.offers(.parakeetMini))
+        XCTAssertFalse(subject.isReady(.parakeetMini))
+
+        hasMini = true
+        let mini = try XCTUnwrap(subject.packages.first { $0.kind == .parakeetMini })
+        XCTAssertEqual(mini.artifacts, subject.lock.speechDetector)
+        XCTAssertFalse(subject.isReady(.parakeetMini))
+        for item in mini.artifacts { try installFake(item, manager: subject.manager) }
+        XCTAssertTrue(subject.isReady(.parakeetMini))
+        XCTAssertFalse(subject.isReady(.parakeet))
+
+        // Removing Parakeet leaves what Parakeet Mini needs.
+        for item in parakeet.artifacts { try installFake(item, manager: subject.manager) }
+        _ = subject.remove(parakeet)
+        XCTAssertFalse(subject.isReady(.parakeet))
+        XCTAssertTrue(subject.isReady(.parakeetMini))
+
+        // FluidVoice is gone, and its model with it.
+        for item in parakeet.artifacts { try installFake(item, manager: subject.manager) }
+        XCTAssertEqual(subject.usableSpeechEngine(insteadOf: .parakeetMini), .parakeetMini)
+        hasMini = false
+        XCTAssertEqual(subject.usableSpeechEngine(insteadOf: .parakeetMini), .parakeet)
     }
 
     /// The shared files are part of both packages, but only the one that was

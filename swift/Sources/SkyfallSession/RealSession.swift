@@ -1350,6 +1350,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             return "voice stack unavailable (sherpa-onnx dylib, Qwen3-ASR model or Silero VAD missing)"
         case .peelListen:
             return "voice stack unavailable (sherpa-onnx dylib, Peel Listen model or Silero VAD missing)"
+        case .parakeetMini:
+            return "voice stack unavailable (sherpa-onnx dylib, Parakeet Mini model or Silero VAD missing)"
         case .appleSpeechAnalyzer:
             return "Apple speech unavailable (\(error))"
         }

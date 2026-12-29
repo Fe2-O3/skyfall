@@ -32,6 +32,9 @@ are not.
 | Silero VAD v5 | [MIT](https://github.com/snakers4/silero-vad/blob/master/LICENSE) |
 | [Kokoro v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) (optional spoken replies, sherpa-onnx export) | Apache-2.0; its [eSpeak NG](https://github.com/espeak-ng/espeak-ng) data GPL-3.0-or-later |
 
+Parakeet Mini is not downloaded by Skyfall: it reads the copy FluidVoice keeps. The model is CC-BY-4.0, compressed
+from NVIDIA Parakeet TDT 0.6B v3 by distillation from Moondream Parakeet Ultra.
+
 SHA-256 of every artifact above: `config/models.lock`, `config/runtime.lock`
 and `bench/voice/ASSETS.md`.
 

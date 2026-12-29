@@ -193,6 +193,7 @@
 "status.voiceUnavailable" = "음성 인식을 사용할 수 없습니다(sherpa-onnx dylib, Parakeet 모델 또는 Silero VAD 없음)";
 "status.qwen3Unavailable" = "음성 인식을 사용할 수 없습니다(sherpa-onnx dylib, Qwen3-ASR 모델 또는 Silero VAD 없음)";
 "status.peelUnavailable" = "음성 인식을 사용할 수 없습니다(sherpa-onnx dylib, Peel Listen 모델 또는 Silero VAD 없음)";
+"status.miniUnavailable" = "음성 인식을 사용할 수 없습니다(sherpa-onnx dylib, Parakeet Mini 모델 또는 Silero VAD 없음)";
 "status.appleFailed" = "Apple 음성 인식을 사용할 수 없습니다(%@)";
 "status.walkFailed" = "화면을 읽지 못했습니다(%@)";
 "status.cascadeFailed" = "요청을 처리하지 못했습니다(%@)";

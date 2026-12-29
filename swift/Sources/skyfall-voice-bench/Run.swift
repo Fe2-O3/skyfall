@@ -2,6 +2,7 @@ import ArgumentParser
 import AVFoundation
 import Foundation
 import SkyfallCore
+import SkyfallSession
 import SkyfallVoice
 import Speech
 
@@ -39,7 +40,7 @@ struct FileReport {
 struct Run: AsyncParsableCommand {
     static let configuration = CommandConfiguration(commandName: "run", abstract: "Streamed bench pass.")
 
-    @Option(help: "Comma separated: all, sherpa-moonshine, sherpa-parakeet, sherpa-peelListen, sherpa-whisper, apple, apple-vad.")
+    @Option(help: "Comma separated: all, sherpa-moonshine, sherpa-parakeet, sherpa-peelListen, sherpa-whisper, parakeet-mini, apple, apple-vad.")
     var candidates: String = "all"
 
     @Option(help: "Measurement set: latency (paced, first voice at default rate, clean+pink), accuracy (unpaced, every fixture), or both.")
@@ -121,13 +122,19 @@ struct Run: AsyncParsableCommand {
             var loadMs = 0.0
             var setDocuments = [(String, JSONValue)]()
             switch name {
-            case "sherpa-moonshine", "sherpa-parakeet", "sherpa-peelListen", "sherpa-whisper":
+            case "sherpa-moonshine", "sherpa-parakeet", "sherpa-peelListen", "sherpa-whisper", "parakeet-mini":
                 guard let library else {
                     throw SkyfallVoiceError("\(name): sherpa dylib not found (models/voice/sherpa-onnx)")
                 }
-                let model = SherpaModel(rawValue: String(name.dropFirst("sherpa-".count)))!
                 let loadStart = uptimeMs()
-                let candidate = try buildSherpa(library: library, paths: paths, model: model)
+                let candidate = if name == "parakeet-mini" {
+                    try buildParakeetMini(library: library, paths: paths)
+                } else {
+                    try buildSherpa(
+                        library: library, paths: paths,
+                        model: SherpaModel(rawValue: String(name.dropFirst("sherpa-".count)))!
+                    )
+                }
                 loadMs = uptimeMs() - loadStart
                 for setName in sets {
                     let jsonl = try JSONLStore(
@@ -204,6 +211,24 @@ struct Run: AsyncParsableCommand {
             out[spec.id] = spec
         }
         return out
+    }
+
+    /// The app's Core ML recognizer. The pass is synchronous, so each sentence is waited for.
+    func buildParakeetMini(library: SherpaLibrary, paths: BenchPaths) throws -> SherpaCandidate {
+        guard let directory = parakeetMiniDirectory() else {
+            throw SkyfallVoiceError("parakeet-mini: FluidVoice's model is not on this Mac")
+        }
+        let mini = try ParakeetMini(directory: directory)
+        return try SherpaCandidate(name: "parakeet-mini", library: library, vadModel: paths.sileroModel) { samples in
+            let done = DispatchSemaphore(value: 0)
+            nonisolated(unsafe) var result: Result<String, any Error> = .success("")
+            Task.detached {
+                do { result = .success(try await mini.transcribe(samples)) } catch { result = .failure(error) }
+                done.signal()
+            }
+            done.wait()
+            return try result.get()
+        }
     }
 
     func buildSherpa(library: SherpaLibrary, paths: BenchPaths, model: SherpaModel) throws -> SherpaCandidate {

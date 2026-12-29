@@ -66,6 +66,9 @@
 "voice.peelListen.title" = "Peel Listen 1";
 "voice.peelListen.detail" = "English only · small and fast · %@";
 "voice.peelListen.included" = "Included with Peel Listen";
+"voice.parakeetMini.title" = "Parakeet Mini";
+"voice.parakeetMini.detail" = "English only · uses the copy from FluidVoice · %@";
+"voice.parakeetMini.included" = "Needed besides Parakeet Mini";
 "voice.apple.title" = "Apple SpeechAnalyzer";
 "voice.apple.detail" = "On-device Apple speech recognition · no model download";
 "voice.skip.title" = "Skip voice for now";

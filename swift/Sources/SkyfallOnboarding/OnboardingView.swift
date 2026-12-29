@@ -409,6 +409,16 @@ public struct OnboardingRootView: View {
                         state.setVoiceEngine(.peelListen)
                     }
                 }
+                if controller.offers(.parakeetMini) {
+                    voiceChoice(
+                        title: string("voice.parakeetMini.title"),
+                        detail: l10n.format("voice.parakeetMini.detail", table: .onboarding, parakeetMiniDownloadSize),
+                        selected: state.includeVoice && state.voiceEngine == .parakeetMini
+                    ) {
+                        state.setIncludeVoice(true)
+                        state.setVoiceEngine(.parakeetMini)
+                    }
+                }
                 voiceChoice(
                     title: string("voice.apple.title"),
                     detail: string("voice.apple.detail"),
@@ -451,6 +461,15 @@ public struct OnboardingRootView: View {
                         artifactCard(artifact)
                     }
                 }
+            } else if state.includeVoice && state.voiceEngine == .parakeetMini {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(string("voice.parakeetMini.included"))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    ForEach(controller.lock.speechDetector) { artifact in
+                        artifactCard(artifact)
+                    }
+                }
             }
 
             if selectedArtifacts.contains(where: \.gated) {
@@ -476,6 +495,10 @@ public struct OnboardingRootView: View {
 
     private var peelListenDownloadSize: String {
         DownloadFooter.sizeLabel(controller.lock.peelListenStack.reduce(Int64(0)) { $0 + $1.bytes }, l10n: l10n)
+    }
+
+    private var parakeetMiniDownloadSize: String {
+        DownloadFooter.sizeLabel(controller.lock.speechDetector.reduce(Int64(0)) { $0 + $1.bytes }, l10n: l10n)
     }
 
     private func voiceChoice(

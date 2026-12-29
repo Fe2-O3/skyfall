@@ -252,6 +252,21 @@ public final class UnifiedVoiceSession {
             let decoder = SherpaDecoder(loaded)
             parakeetEngine = SegmentedEngine(segmenter: loaded.segmenter) { try await decoder.decode($0) }
 
+        case .parakeetMini:
+            guard let modelsRoot else {
+                throw UnifiedVoiceSessionError.parakeetUnavailable("modelsRoot required for \(kind.displayName)")
+            }
+            do {
+                parakeetEngine = try await Task.detached(priority: .userInitiated) {
+                    guard let directory = parakeetMiniDirectory() else { throw VoiceEngineError.parakeetMiniMissing }
+                    let segmenter = try makeSpeechDetector(modelsRoot: modelsRoot, silenceMs: silenceMs).segmenter
+                    let mini = try ParakeetMini(directory: directory)
+                    return SegmentedEngine(segmenter: segmenter) { try await mini.transcribe($0) }
+                }.value
+            } catch {
+                throw UnifiedVoiceSessionError.parakeetUnavailable("\(error)")
+            }
+
         case .appleSpeechAnalyzer:
             let engine = Self.makeAppleEngine()
             if !screenHints.isEmpty { engine.updateScreenHints(screenHints) }
@@ -284,7 +299,7 @@ public final class UnifiedVoiceSession {
     public func flush() async {
         await feeder.drain()
         switch kind {
-        case .parakeet, .qwen3ASR, .peelListen:
+        case .parakeet, .qwen3ASR, .peelListen, .parakeetMini:
             flushParakeet()
             await decodeTail?.value
         case .appleSpeechAnalyzer:
@@ -315,7 +330,7 @@ public final class UnifiedVoiceSession {
         decodeTail = nil
 
         switch kind {
-        case .parakeet, .qwen3ASR, .peelListen:
+        case .parakeet, .qwen3ASR, .peelListen, .parakeetMini:
             parakeetEngine?.segmenter.reset()
         case .appleSpeechAnalyzer:
             consumersTask?.cancel()
@@ -356,7 +371,7 @@ public final class UnifiedVoiceSession {
         defer { feeder.noteProcessed(generation: item.generation) }
         guard started, item.generation == feeder.currentGeneration else { return }
         switch kind {
-        case .parakeet, .qwen3ASR, .peelListen:
+        case .parakeet, .qwen3ASR, .peelListen, .parakeetMini:
             acceptParakeet(item.sound)
         case .appleSpeechAnalyzer:
             // One sound decides and is written down here: the voice alone would bring words of a video along.

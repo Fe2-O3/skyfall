@@ -67,6 +67,10 @@ final class VoiceHealth {
             if peelListenDirectory(modelsRoot: modelsRoot) == nil {
                 missing.append(l10n.string("voice.peelListen", table: .app))
             }
+        case .parakeetMini:
+            if parakeetMiniDirectory() == nil {
+                missing.append(l10n.string("voice.parakeetMini", table: .app))
+            }
         case .appleSpeechAnalyzer:
             break
         }

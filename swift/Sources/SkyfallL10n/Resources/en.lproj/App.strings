@@ -27,6 +27,7 @@
 "voice.parakeet" = "Parakeet speech model";
 "voice.qwen3ASR" = "Qwen3-ASR speech model";
 "voice.peelListen" = "Peel Listen speech model";
+"voice.parakeetMini" = "Parakeet Mini speech model from FluidVoice";
 "voice.detector" = "voice detector";
 "voice.missing" = "Voice off: %@ not installed. Download in Settings › Models";
 "voice.microphone" = "the microphone";

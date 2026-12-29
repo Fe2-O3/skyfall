@@ -17,6 +17,7 @@ private let hasParakeet = FileManager.default.fileExists(
 private let hasPeelListen = hasParakeet && peelListenDirectory(
     modelsRoot: SkyfallCore.repoRoot().appendingPathComponent("models")
 ) != nil
+private let hasParakeetMini = hasParakeet && parakeetMiniDirectory() != nil
 private let onCI = ProcessInfo.processInfo.environment["CI"] != nil
 
 /// What a clip has to be understood as. Not the exact words where others
@@ -130,6 +131,15 @@ private let reply = """
 
     @Test("Peel Listen hears nothing in silence and noise", .enabled(if: hasPeelListen, "needs the voice models in models/voice"))
     func peelListenNoSpeech() async throws { try await checkNoSpeech(.peelListen) }
+
+    @Test("Parakeet Mini hears a long reply", .enabled(if: hasParakeetMini, "needs the voice models and FluidVoice's Parakeet Mini"))
+    func parakeetMiniReply() async throws { try await checkReply(.parakeetMini) }
+
+    @Test("Parakeet Mini understands short requests", .enabled(if: hasParakeetMini, "needs the voice models and FluidVoice's Parakeet Mini"))
+    func parakeetMiniClips() async throws { try await checkClips(.parakeetMini) }
+
+    @Test("Parakeet Mini hears nothing in silence and noise", .enabled(if: hasParakeetMini, "needs the voice models and FluidVoice's Parakeet Mini"))
+    func parakeetMiniNoSpeech() async throws { try await checkNoSpeech(.parakeetMini) }
 
     @Test("Apple SpeechAnalyzer hears a long reply", .disabled(if: onCI, "CI runners do not have the speech assets"))
     func appleReply() async throws { try await checkReply(.appleSpeechAnalyzer) }

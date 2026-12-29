@@ -77,6 +77,7 @@
 "models.parakeet" = "Parakeet";
 "models.qwen3" = "Qwen3-ASR 0.6B";
 "models.peel" = "Peel Listen 1";
+"models.parakeetMini" = "Parakeet Mini";
 "models.pause" = "일시 정지";
 "models.pause.label" = "%@ 다운로드 일시 정지";
 "models.paused" = "일시 정지됨 · %2$@ 중 %1$@";
@@ -162,6 +163,7 @@
 "voice.parakeet.detail" = "영어, 스페인어, 독일어, 프랑스어, 폴란드어 등 유럽 언어 25개 · 한국어를 지원하지 않으므로 한국어로 말하려면 Apple SpeechAnalyzer 선택";
 "voice.qwen3ASR.detail" = "중국어(표준어), 영어, 두 언어를 섞은 말";
 "voice.peelListen.detail" = "영어 전용 · 작고 빠름";
+"voice.parakeetMini.detail" = "영어 전용 · Core ML · FluidVoice가 받은 모델 사용";
 "voice.replies" = "답변";
 "voice.speak" = "답변 읽어주기";
 "voice.speak.detail" = "Skyfall이 답변을 소리 내어 읽습니다.";
@@ -249,6 +251,7 @@
 "voice.language.parakeet" = "Parakeet은 언어를 자동으로 감지합니다. 한국어, 중국어, 일본어는 인식하지 못합니다.";
 "voice.language.qwen3ASR" = "Qwen3-ASR은 중국어(표준어), 영어, 두 언어를 섞은 말을 자동으로 감지합니다.";
 "voice.language.peelListen" = "Peel Listen은 영어만 인식합니다.";
+"voice.language.parakeetMini" = "Parakeet Mini는 영어만 인식합니다.";
 "voice.language.detail" = "언어를 처음 선택하면 macOS가 다운로드합니다. 위험한 버튼 확인은 영어, 한국어, 중국어, 스페인어, 폴란드어, 프랑스어를 지원합니다. 즉시 실행되는 명령은 영어, 스페인어, 폴란드어와 일부 한국어를 지원합니다.";
 "voice.level" = "입력 레벨";
 "voice.off" = "듣고 있지 않음";

@@ -66,6 +66,9 @@ public final class OnboardingController {
     }
     private var installedCache: [String: InstalledCacheEntry] = [:]
 
+    /// FluidVoice can add or remove its model at any time, so this looks each time.
+    let hasParakeetMini: () -> Bool
+
     /// Submits a request through the live session (wired by AppDelegate).
     public var practiceSubmit: ((String) -> Void)?
 
@@ -88,8 +91,10 @@ public final class OnboardingController {
         state: OnboardingState = OnboardingState(),
         lock: ModelsLock? = nil,
         manager: DownloadManager? = nil,
+        hasParakeetMini: @escaping () -> Bool = { parakeetMiniDirectory() != nil },
         l10n: L10n = .english
     ) throws {
+        self.hasParakeetMini = hasParakeetMini
         self.state = state
         self.l10n = l10n
         bundledLock = try lock ?? ModelsLock.bundledOrRepo()
@@ -145,6 +150,8 @@ public final class OnboardingController {
                 result += lock.qwen3ASRStack
             case .peelListen:
                 result += lock.peelListenStack
+            case .parakeetMini:
+                result += lock.speechDetector
             case .appleSpeechAnalyzer:
                 break
             }

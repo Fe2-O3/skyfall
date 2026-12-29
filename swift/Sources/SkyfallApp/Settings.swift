@@ -75,7 +75,7 @@ enum ModelGroup: String, CaseIterable, Sendable {
     func contains(_ kind: ModelPackage.Kind) -> Bool {
         switch kind {
         case .language: self == .language
-        case .voice, .qwen3ASR, .peelListen: self == .speech
+        case .voice, .qwen3ASR, .peelListen, .parakeetMini: self == .speech
         case .tts: self == .replies
         }
     }
@@ -948,6 +948,7 @@ extension VoiceEngineKind {
         case .parakeet: "models.parakeet"
         case .qwen3ASR: "models.qwen3"
         case .peelListen: "models.peel"
+        case .parakeetMini: "models.parakeetMini"
         case .appleSpeechAnalyzer: "voice.apple"
         }
         return l10n.string(key, table: .settings)
@@ -958,6 +959,7 @@ extension VoiceEngineKind {
         case .parakeet: "voice.parakeet.detail"
         case .qwen3ASR: "voice.qwen3ASR.detail"
         case .peelListen: "voice.peelListen.detail"
+        case .parakeetMini: "voice.parakeetMini.detail"
         case .appleSpeechAnalyzer: "voice.apple.detail"
         }
         return l10n.string(key, table: .settings)
@@ -975,10 +977,11 @@ struct SpeechEngineRows: View {
     let showModels: () -> Void
 
     var body: some View {
-        let missing = VoiceEngineKind.allCases.filter { library?.isReady($0) == false }
+        let offered = VoiceEngineKind.allCases.filter { library?.offers($0) != false || $0 == engine }
+        let missing = offered.filter { library?.isReady($0) == false }
         Picker(selection: $engine) {
             // The chosen one stays listed when its files are gone.
-            ForEach(VoiceEngineKind.allCases.filter { !missing.contains($0) || $0 == engine }, id: \.self) { kind in
+            ForEach(offered.filter { !missing.contains($0) || $0 == engine }, id: \.self) { kind in
                 Text(kind.title(l10n: l10n)).tag(kind)
             }
         } label: {
@@ -1108,7 +1111,8 @@ private struct ModelsSections: View {
 
     private func more(_ package: ModelPackage, status: ModelPackageStatus) -> some View {
         Menu {
-            if status == .installed {
+            // Parakeet Mini is FluidVoice's; its other files belong to every engine.
+            if status == .installed, package.kind != .parakeetMini {
                 Button(l10n.string("models.remove", table: .settings), role: .destructive) { removing = package }
                     .disabled(state.isDownloading)
                 Divider()

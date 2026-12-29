@@ -77,6 +77,7 @@
 "models.parakeet" = "Parakeet";
 "models.qwen3" = "Qwen3-ASR 0.6B";
 "models.peel" = "Peel Listen 1";
+"models.parakeetMini" = "Parakeet Mini";
 "models.pause" = "Pause";
 "models.pause.label" = "Pause the %@ download";
 "models.paused" = "Paused · %@ of %@";
@@ -162,6 +163,7 @@
 "voice.parakeet.detail" = "Recommended · 25 European languages, including English, Spanish, German, French and Polish";
 "voice.qwen3ASR.detail" = "Mandarin, English and mixed speech";
 "voice.peelListen.detail" = "English only · small and fast";
+"voice.parakeetMini.detail" = "English only · Core ML · uses the copy from FluidVoice";
 "voice.replies" = "Replies";
 "voice.speak" = "Speak replies";
 "voice.speak.detail" = "Skyfall reads its answers out loud.";
@@ -249,6 +251,7 @@
 "voice.language.parakeet" = "Parakeet detects the language by itself. It does not understand Chinese, Japanese or Korean.";
 "voice.language.qwen3ASR" = "Qwen3-ASR detects Mandarin, English and mixed speech automatically.";
 "voice.language.peelListen" = "Peel Listen understands English only.";
+"voice.language.parakeetMini" = "Parakeet Mini understands English only.";
 "voice.language.detail" = "macOS downloads a language the first time. Skyfall's check for risky buttons knows English, Korean, Chinese, Spanish, Polish and French; its instant commands know English, Spanish, Polish and a little Korean.";
 "voice.level" = "Input level";
 "voice.off" = "Not listening";
