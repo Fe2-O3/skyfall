@@ -24,7 +24,11 @@ public final class LipHold {
     static let minFrames = 12
 
     public var onPhase: ((Phase) -> Void)?
-    public var onReading: ((String) -> Void)?
+    /// The reading, and whether the check finds that it makes sense.
+    public var onReading: ((String, _ isSure: Bool) -> Void)?
+    /// Skyfall's own model as a second check, and the names of the apps on this Mac.
+    public var sense: LipCheck.Sense?
+    public var apps: () -> [String] = { [] }
     public var onProblem: ((LipProblem) -> Void)?
 
     public private(set) var phase = Phase.idle {
@@ -33,7 +37,7 @@ public final class LipHold {
     private let camera: any LipCamera
     private let most: Duration
     private let warm: @Sendable () async -> Void
-    private let read: @Sendable (LipClip) async throws -> String?
+    private let read: @Sendable (LipClip) async throws -> [LipGuess]
     private var turn = 0
     private var limit: Task<Void, Never>?
 
@@ -42,7 +46,7 @@ public final class LipHold {
     }
 
     init(camera: any LipCamera, most: Duration = .seconds(10), warm: @escaping @Sendable () async -> Void = {},
-         read: @escaping @Sendable (LipClip) async throws -> String?) {
+         read: @escaping @Sendable (LipClip) async throws -> [LipGuess]) {
         (self.camera, self.most, self.warm, self.read) = (camera, most, warm, read)
     }
 
@@ -101,11 +105,13 @@ public final class LipHold {
             guard turn == mine else { return }
             guard let clip, clip.facesFound > 0 else { throw LipProblem.noFace }
             guard clip.count >= Self.minFrames else { throw LipProblem.tooShort }
-            let text = try await read(clip)
+            let guesses = try await read(clip)
             guard turn == mine else { return }
-            guard let text else { throw LipProblem.nothingRead }
+            guard !guesses.isEmpty else { throw LipProblem.nothingRead }
+            let (text, isSure) = await LipCheck.best(of: guesses, apps: apps(), sense: sense)
+            guard turn == mine else { return }
             phase = .idle
-            onReading?(text)
+            onReading?(text, isSure)
         } catch {
             end(mine, error)
         }

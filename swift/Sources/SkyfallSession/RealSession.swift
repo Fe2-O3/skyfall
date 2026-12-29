@@ -2350,6 +2350,14 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             ? "Skyfall is not sure this step is harmless. It may spend, send, delete or change something." : nil
     }
 
+    /// How surely the model says yes to each question, 0 to 1; nil without a model. For the check of lip readings.
+    public func yes(instructions: String, questions: [String]) async -> [Double]? {
+        guard let model = await readyModel() else { return nil }
+        return try? modelWork.withLock {
+            try questions.map { try model.judge(instructions: instructions, question: $0, answers: ["yes", "no"])[0] }
+        }
+    }
+
     func agentTarget() async -> TargetInfo {
         if let targetOverride { return targetOverride }
         return await TargetReader.read(excludePid: ownPid)

@@ -95,16 +95,20 @@ import Testing
     @Test(.enabled(if: folder != nil)) func readsRealClips() async throws {
         let files = LipFiles(folder: Self.folder)
         let clips = try PracticeStore(folder: files.practice).clips().filter { $0.set == "test" }
+        let apps = ["Safari", "Notes", "Mail", "Calendar", "Photos", "Messages", "Music", "Maps"]
         try #require(!clips.isEmpty)
         let plain = try unlearnt()
         defer { try? FileManager.default.removeItem(at: plain.folder) }
         var scores: [Score] = []
         for reader in [LipReader(files: plain), LipReader(files: files)] {
-            var pairs: [(String, String)] = []
+            var pairs: [(String, String)] = [], chosen: [(String, String)] = []
             for clip in clips {
-                pairs.append((clip.text, try await reader.read(LipClip(frames: clip.mouth, count: clip.frames, facesFound: clip.frames)) ?? ""))
+                let guesses = try await reader.read(LipClip(frames: clip.mouth, count: clip.frames, facesFound: clip.frames))
+                pairs.append((clip.text, guesses.first?.text ?? ""))
+                chosen.append((clip.text, await LipCheck.best(of: guesses, apps: apps, sense: nil).text.lowercased()))
             }
             scores.append(score(pairs))
+            print("with the rules: \(score(chosen).right) %, \(score(chosen).exact) exact")
             await reader.unload()
         }
         print("lip reading: \(scores.map { "\($0.right) % of the words, \($0.exact) of \($0.sentences) exact" })")

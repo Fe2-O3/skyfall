@@ -866,9 +866,10 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
         if field.currentEditor() == nil { panel.makeFirstResponder(field) }
     }
 
-    /// A guess: selected, so typing replaces it and Return sends it.
-    func prefill(_ text: String) {
+    /// A guess: selected, so typing replaces it and Return sends it. Orange when it is an unsure one.
+    func prefill(_ text: String, isSure: Bool = true) {
         field.stringValue = text
+        field.textColor = isSure ? .labelColor : .systemOrange
         focus()
         field.currentEditor()?.selectAll(nil)
     }
@@ -920,6 +921,8 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
         }
     }
 
+    func controlTextDidChange(_ notification: Notification) { field.textColor = .labelColor }
+
     /// Return and Esc as commands, not key codes: an input method gets them
     /// first, to finish or drop the character it is composing.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -928,12 +931,14 @@ final class RequestFieldController: NSObject, NSTextFieldDelegate {
             let text = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty else { return true }
             field.stringValue = ""
+            field.textColor = .labelColor
             // Before the request: its keystrokes must reach the app.
             hide()
             submit?(text)
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             field.stringValue = ""
+            field.textColor = .labelColor
             hide()
             cancel?()
             return true
@@ -2129,7 +2134,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             lipLine = key.map { (l10n.string($0, table: .onboarding), false) }
             renderPanels(snapshot: store.snapshot)
         }
-        lipHold.onReading = { [weak self] in self?.field.prefill($0) }
+        lipHold.apps = { AppIndex.shared.spokenNames(limit: 1000) }
+        lipHold.sense = { [weak self] sentences in
+            guard let real = await MainActor.run(body: { self?.driver as? RealSession }) else { return nil }
+            return await real.yes(instructions: LipCheck.instructions, questions: sentences)
+        }
+        lipHold.onReading = { [weak self] in self?.field.prefill($0, isSure: $1) }
         lipHold.onProblem = { [weak self] problem in
             guard let self else { return }
             lipLine = (problem.text(l10n: l10n), true)

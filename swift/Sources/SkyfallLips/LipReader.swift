@@ -84,6 +84,8 @@ public actor LipReader {
         }
         if let flare { return flare }
         guard FileManager.default.fileExists(atPath: files.model.path) else { throw LipProblem.noModel }
+        // Without a limit it keeps every buffer it ever used: over 4 GB after a few clips.
+        Memory.cacheLimit = 256 << 20
         let new = try Flare(model: files.model)
         if FileManager.default.fileExists(atPath: files.learnt.path) { adapters = try AdapterFile.load(files.learnt, for: new) }
         flare = new
@@ -100,8 +102,8 @@ public actor LipReader {
     /// Loads ahead of the first clip, so that it does not wait.
     func warm() { _ = try? loaded() }
 
-    /// What `clip` says, or nil when nothing can be made of it.
-    func read(_ clip: LipClip) throws -> String? {
+    /// What `clip` may say, best first; empty when nothing can be made of it.
+    func read(_ clip: LipClip) throws -> [LipGuess] {
         try Self.read(clip.frames, clip.count, try loaded(), adapters)
     }
 
@@ -111,13 +113,14 @@ public actor LipReader {
         MLXArray(how.stream(mouth, frames: frames), [frames, 88, 88])
     }
 
-    private static func read(_ mouth: [UInt8], _ frames: Int, _ flare: Flare, _ adapters: Adapters?) throws -> String? {
+    private static func read(_ mouth: [UInt8], _ frames: Int, _ flare: Flare, _ adapters: Adapters?) throws -> [LipGuess] {
         guard frames > 0, mouth.count == frames * 96 * 96 else { throw FlareError("a clip of the wrong size") }
         let vocab = try vocab.get()
         let encoded = flare.encoderLayers(flare.encoderInput(picture(mouth, frames, .plain)), adapters: adapters)
         let memory = flare.memory(encoded)
-        return beamSearch(maxLen: frames) { flare.nextLogProbs($0, memory: memory) }
-            .lazy.map { vocab.decode(tokens: $0.tokens) }.first { !$0.isEmpty }
+        let found = beamSearch(maxLen: frames) { flare.nextLogProbs($0, memory: memory) }
+            .map { LipGuess(text: vocab.decode(tokens: $0.tokens), score: Double($0.score)) }
+        return Array(found.filter { !$0.text.isEmpty }.prefix(5))
     }
 
     /// Learns from the "train" clips, then reads the "test" clips. What was learnt is kept only when that got no worse.
@@ -127,7 +130,7 @@ public actor LipReader {
         guard train.count >= 10, !test.isEmpty else { throw FlareError("there are not enough recordings yet") }
         let flare = try loaded()
         func score(_ adapters: Adapters?) throws -> Score {
-            SkyfallLips.score(try test.map { ($0.text, try Self.read($0.mouth, $0.frames, flare, adapters) ?? "") })
+            SkyfallLips.score(try test.map { ($0.text, try Self.read($0.mouth, $0.frames, flare, adapters).first?.text ?? "") })
         }
         let before = try score(adapters)
         let tokenizer = try Tokenizer(model: LipFiles.resource("spm_unigram1000.model"), dictionary: LipFiles.resource("dict.wrd.txt"))

@@ -52,14 +52,14 @@ func until(_ what: @autoclosure () -> Bool, _ place: SourceLocation = #_sourceLo
 @Suite(.serialized) struct LipHoldTests {
     private let camera = FakeCamera()
 
-    private func hold(most: Duration = .seconds(10), read: @escaping @Sendable (LipClip) async throws -> String? = { "read \($0.count)" }) -> LipHold {
+    private func hold(most: Duration = .seconds(10), read: @escaping @Sendable (LipClip) async throws -> [LipGuess] = { [LipGuess(text: "read \($0.count)", score: -0.1)] }) -> LipHold {
         LipHold(camera: camera, most: most, read: read)
     }
 
     @Test func aHoldGivesTheTextAndTurnsTheCameraOff() async throws {
         let hold = hold()
         var read: [String] = [], phases: [LipHold.Phase] = []
-        hold.onReading = { read.append($0) }
+        hold.onReading = { text, _ in read.append(text) }
         hold.onPhase = { phases.append($0) }
         hold.press()
         hold.press()
@@ -87,7 +87,7 @@ func until(_ what: @autoclosure () -> Bool, _ place: SourceLocation = #_sourceLo
     @Test func escTurnsTheCameraOffAndReadsNothing() async throws {
         let hold = hold()
         var read = 0
-        hold.onReading = { _ in read += 1 }
+        hold.onReading = { _, _ in read += 1 }
         hold.press()
         try await until(hold.phase == .recording)
         hold.cancel()
@@ -99,10 +99,10 @@ func until(_ what: @autoclosure () -> Bool, _ place: SourceLocation = #_sourceLo
     @Test func givenUpWhileReadingSaysNothing() async throws {
         let hold = hold { _ in
             try? await Task.sleep(for: .milliseconds(60))
-            return "late"
+            return [LipGuess(text: "late", score: -0.1)]
         }
         var read = 0
-        hold.onReading = { _ in read += 1 }
+        hold.onReading = { _, _ in read += 1 }
         hold.press()
         try await until(hold.phase == .recording)
         hold.release()
@@ -114,7 +114,7 @@ func until(_ what: @autoclosure () -> Bool, _ place: SourceLocation = #_sourceLo
     @Test func aHoldEndsByItself() async throws {
         let hold = hold(most: .milliseconds(80))
         var read: [String] = []
-        hold.onReading = { read.append($0) }
+        hold.onReading = { text, _ in read.append(text) }
         hold.press()
         try await until(!read.isEmpty)
         #expect(!camera.isOn && hold.phase == .idle)
