@@ -9,6 +9,8 @@
   no picture leaves this Mac. Its model is a separate download (1.6 GB, 0.8 GB kept), and
   ten minutes of practice teach it your lips. It is off until you download it, there or in
   Settings under Voice, where you can also delete the model and your recordings.
+- **Fix:** "Make this window half as wide" says that Skyfall can't resize a window by an
+  amount, instead of clicking the zoom button, which made it full screen.
 
 ## 0.4.1 — 2026-12-29
 
