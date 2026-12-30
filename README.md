@@ -350,10 +350,14 @@ You can run the decisions on an OpenAI-compatible server on the same Mac instead
 of the in-process model (Ollama, MLX servers, and so on). It is off by
 default; with no server set, nothing changes.
 
-- Turn it on with `SKYFALL_MODEL_SERVER` and `SKYFALL_MODEL_SERVER_NAME` (or the
+- Turn it on in Settings › Models › Language model. Skyfall asks the model a test
+  question first and uses it only when it can.
+- Or set `SKYFALL_MODEL_SERVER` and `SKYFALL_MODEL_SERVER_NAME` (or the
   `skyfall.modelServer` / `skyfall.modelServerName` defaults): the server address
-  (for example `http://127.0.0.1:11434`) and the model name the server exposes.
+  (for example `http://127.0.0.1:11434`, or only `:11434`) and the model name the server exposes.
   The server must be on this Mac and must return token likelihoods (`logprobs`).
+- Pick a model that runs on this Mac. Skyfall cannot tell when a server on this Mac
+  passes its requests on to another computer.
 - Pictures (grounding and screenshot questions) still use the built-in model.
 - The built-in model is trained for Skyfall, a model on a server usually is not.
   In `bench tasks`, `gemma4:12b` on Ollama passed 49 of 52 tasks (built-in: 51) and

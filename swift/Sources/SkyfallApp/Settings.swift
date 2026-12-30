@@ -239,6 +239,7 @@ final class SettingsController {
     var onReplyEngineChange: (() -> Void)?
     var onMicrophoneAllowed: (() -> Void)?
     var onOpenHistory: (() -> Void)?
+    var onModelServerChange: (() -> Void)?
     /// For the input level.
     var store = SnapshotStore()
     /// Setup and the downloaded models (nil when the app launched without
@@ -438,7 +439,8 @@ final class SettingsController {
             onReplyEngineChange: { [weak self] in self?.onReplyEngineChange?() },
             showModels: { [weak self] in self?.showModels($0) },
             onMicrophoneAllowed: { [weak self] in self?.onMicrophoneAllowed?() },
-            onOpenHistory: { [weak self] in self?.onOpenHistory?() }
+            onOpenHistory: { [weak self] in self?.onOpenHistory?() },
+            onModelServerChange: { [weak self] in self?.onModelServerChange?() }
         )
         .skyfallLocalization(l10n)
     }
@@ -501,6 +503,7 @@ private struct SettingsPane: View {
     let showModels: (ModelGroup) -> Void
     let onMicrophoneAllowed: () -> Void
     let onOpenHistory: () -> Void
+    let onModelServerChange: () -> Void
 
     @State private var advancedThreshold = false
     @State private var languagePreference = UILanguagePreference.load()
@@ -763,6 +766,7 @@ private struct SettingsPane: View {
                 Text(l10n.string("models.demo", table: .settings)).foregroundStyle(.secondary)
             }
         }
+        if library != nil, modelGroup == .language { ModelServerSection(onChange: onModelServerChange) }
         if library == nil || modelGroup == .language { performance }
     }
 

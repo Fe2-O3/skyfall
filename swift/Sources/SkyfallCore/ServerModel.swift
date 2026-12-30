@@ -14,7 +14,7 @@ public struct ModelServer: Equatable, Sendable {
             throw SkyfallError("Model server model '\(trimmedModel)' runs elsewhere (cloud). Use a model that runs on this Mac.")
         }
 
-        let raw = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        let raw = Self.fullAddress(address)
         guard let parsed = URL(string: raw), let scheme = parsed.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
             throw SkyfallError("Model server address must start with http:// or https:// (got '\(raw)').")
         }
@@ -44,6 +44,14 @@ public struct ModelServer: Equatable, Sendable {
         }
         self.url = url
         self.model = trimmedModel
+    }
+
+    /// ":11434", "11434" and "localhost:11434" are enough for a server on this Mac.
+    static func fullAddress(_ typed: String) -> String {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty || text.contains("://") { return text }
+        let port = text.hasPrefix(":") ? String(text.dropFirst()) : text
+        return Int(port) == nil ? "http://\(text)" : "http://127.0.0.1:\(port)"
     }
 
     public static func configured(environment: [String: String] = ProcessInfo.processInfo.environment, defaults: UserDefaults = .standard) throws -> ModelServer? {
@@ -129,18 +137,34 @@ public final class ServerModel: Model {
         if let session {
             self.session = session
         } else {
-            let config = URLSessionConfiguration.ephemeral
-            config.waitsForConnectivity = false
-            config.requestCachePolicy = .reloadIgnoringLocalCacheData
-            config.urlCache = nil
-            config.httpCookieAcceptPolicy = .never
-            config.httpShouldSetCookies = false
-            config.httpCookieStorage = nil
-            config.connectionProxyDictionary = [:]
-            config.timeoutIntervalForRequest = 60
-            config.timeoutIntervalForResource = 120
-            self.session = URLSession(configuration: config, delegate: RedirectBlocker(), delegateQueue: nil)
+            self.session = URLSession(configuration: Self.configuration(), delegate: RedirectBlocker(), delegateQueue: nil)
         }
+    }
+
+    /// The models a server says it has. No redirects and no proxy, as for every request here.
+    public static func names(at url: URL) async throws -> [String] {
+        struct List: Decodable {
+            struct Entry: Decodable { let id: String }
+            let data: [Entry]
+        }
+        let session = URLSession(configuration: configuration(), delegate: RedirectBlocker(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, _) = try await session.data(from: url.appendingPathComponent("v1/models"))
+        return try JSONDecoder().decode(List.self, from: data).data.map(\.id).sorted()
+    }
+
+    private static func configuration() -> URLSessionConfiguration {
+        let config = URLSessionConfiguration.ephemeral
+        config.waitsForConnectivity = false
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        config.urlCache = nil
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.httpCookieStorage = nil
+        config.connectionProxyDictionary = [:]
+        config.timeoutIntervalForRequest = 60
+        config.timeoutIntervalForResource = 120
+        return config
     }
 
     public var name: String { "server(\(server.model))" }

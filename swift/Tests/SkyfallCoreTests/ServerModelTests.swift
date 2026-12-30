@@ -94,6 +94,19 @@ private final class CountingBuiltIn: Model, @unchecked Sendable {
 
 @Suite(.serialized)
 struct ServerModelTests {
+    @Test("A port is enough for a server on this Mac", arguments: [
+        (":11434", "http://127.0.0.1:11434"), ("11434", "http://127.0.0.1:11434"),
+        ("localhost:11434 ", "http://localhost:11434"), ("http://127.0.0.1:11434/v1", "http://127.0.0.1:11434"),
+    ])
+    func shortAddress(_ typed: String, _ url: String) throws {
+        #expect(try ModelServer(address: typed, model: "m").url.absoluteString == url)
+    }
+
+    @Test("A short address elsewhere is refused like a full one", arguments: ["example.com", "192.168.1.5:11434"])
+    func shortAddressElsewhere(_ typed: String) {
+        #expect(throws: SkyfallError.self) { try ModelServer(address: typed, model: "m") }
+    }
+
     @Test
     func addressesAcceptedAndNormalized() throws {
         let a = try ModelServer(address: "http://127.0.0.1:11434", model: "m")
