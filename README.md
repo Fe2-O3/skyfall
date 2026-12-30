@@ -18,6 +18,7 @@
 <p align="center">
   <a href="https://trendshift.io/repositories/427780"><img src="https://trendshift.io/api/badge/trendshift/repositories/427780/daily" alt="PycKamil/skyfall on Trendshift" width="250" height="55"></a>
   <a href="https://trendshift.io/repositories/427780"><img src="https://trendshift.io/api/badge/trendshift/repositories/427780/daily?language=Swift" alt="PycKamil/skyfall on Trendshift, Swift" width="250" height="55"></a>
+  <a href="https://trendshift.io/repositories/427780"><img src="https://trendshift.io/api/badge/trendshift/repositories/427780/weekly?language=Swift" alt="PycKamil/skyfall on Trendshift, Swift, weekly" width="250" height="55"></a>
 </p>
 
 <p align="center">
@@ -176,7 +177,8 @@ can return to it from the privacy prompts and System Settings.
   `libsherpa-onnx-c-api`, `libonnxruntime`), and pins their SHA-256 in
   `config/runtime.lock`.
 - **Voice (optional):** Parakeet TDT 0.6B v3 int8 + Silero VAD v5, also
-  pinned in `config/models.lock`; the bundle ships the sherpa-onnx c-api
+  pinned in `config/models.lock`; Peel Listen 1 (71 MB, English only) can
+  take Parakeet's place; the bundle ships the sherpa-onnx c-api
   dylib and its `libonnxruntime`.
 
 The first model run compiles the decode graph for the device (~25 s). With a
