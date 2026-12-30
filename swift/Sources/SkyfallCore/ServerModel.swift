@@ -339,12 +339,20 @@ public final class ServerModel: Model {
         try ensureBuiltIn().judge(instructions: instructions, question: question, answers: answers)
     }
 
+    /// The built-in model answers "What is 17 times 4?" with any screen in front
+    /// of it. Others take "Answer from the screen" at its word and refuse.
+    static let generalKnowledge =
+        "If the request is general knowledge or arithmetic and not about the screen, answer it from what you know.\n"
+
     public func generate(_ prompt: String, maxTokens: Int) throws -> String {
         try generate(prompt, maxTokens: maxTokens, progress: nil)
     }
 
     public func generate(_ prompt: String, maxTokens: Int, progress: ReplyProgress?) throws -> String {
         try orBuiltIn({
+            let prompt = prompt.replacingOccurrences(
+                of: TREE_ANSWER_INSTRUCTION, with: TREE_ANSWER_INSTRUCTION + Self.generalKnowledge
+            )
             let cleaned = stripThinking(try textRequest(prompt, maxTokens: maxTokens, timeout: 60))
             if let progress { progress(cleaned) }
             return cleaned

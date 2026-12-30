@@ -243,6 +243,24 @@ struct ServerModelTests {
         #expect(used.with { $0.last } == .server(address: "http://127.0.0.1:9999", model: "m"))
     }
 
+    @Test("A question about a screen may be answered from general knowledge, too")
+    func generalKnowledge() throws {
+        let sent = Locked("")
+        StubProtocol.set { request in
+            let messages = decodeBody(request)["messages"] as? [[String: String]]
+            sent.with { $0 = messages?.first?["content"] ?? "" }
+            return jsonResponse(["choices": [["message": ["content": "Paris."]]]])
+        }
+        defer { StubProtocol.set(nil) }
+        let model = try serverModel(builtIn: CountingBuiltIn())
+        let prompt = treeAnswerPrompt([], question: "What is the capital of France?")
+        #expect(try model.generate(prompt, maxTokens: 5) == "Paris.")
+        #expect(sent.with { $0 }.contains(ServerModel.generalKnowledge))
+        #expect(!prompt.contains(ServerModel.generalKnowledge), "the built-in model keeps the prompt it was trained on")
+        _ = try model.generate("Hi", maxTokens: 5)
+        #expect(sent.with { $0 } == "Hi")
+    }
+
     @Test("A server that answers with an error is not replaced")
     func errorIsNoReasonToSwitch() throws {
         let builtIn = CountingBuiltIn()
