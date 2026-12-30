@@ -2249,7 +2249,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// ends, also when it waits for an answer.
     public func stopAgentTask(unlessAllowedBy settings: AgentSettings) {
         guard let agent = withLock({ request })?.agent else { return }
-        if settings.access == .look || settings.limits(for: agent.client) != agent.limits { stopAgentTask(agent) }
+        let limits = settings.limits(for: agent.client, last: agent.lastClient)
+        if settings.access == .look || limits != agent.limits { stopAgentTask(agent) }
     }
 
     @discardableResult
