@@ -82,14 +82,38 @@ private final class CountingBuiltIn: Model, @unchecked Sendable {
     var groundCalls = 0
     var answerCalls = 0
     var ensureReadyCalls = 0
+    var prepared: [String] = []
+    var router = ""
     let name = "builtin"
     let loadMs = 0.0
     func ensureReady() throws -> Double { ensureReadyCalls += 1; return 0 }
-    func prepare(_ elements: [ModelElement]) throws -> Double { 0 }
-    func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision { ModelDecision(index: nil, p: 0) }
+    func prepare(_ elements: [ModelElement]) throws -> Double { prepared = elements.map(\.label); return 0 }
+    func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision { ModelDecision(index: 1, p: 0.9) }
+    func prepareRouter(appName: String?, summary: String) throws -> Double { router = "\(appName ?? "") \(summary)"; return 0 }
+    func route(_ task: String) throws -> RouteDecision { RouteDecision(route: .press, p: 0.9) }
+    func verify(label: String, role: String, task: String) throws -> VerifyResult { VerifyResult(text: "built in", pYes: 1, firstTokenMs: 0, totalMs: 0) }
+    func judge(instructions: String, question: String, answers: [String]) throws -> [Double] { [0.25, 0.75] }
+    func generate(_ prompt: String, maxTokens: Int, progress: ReplyProgress?) throws -> String { "built in" }
+    func generate(_ prompt: String, maxTokens: Int) throws -> String { "built in" }
     func ground(image: URL, target: String) throws -> GroundPoint { groundCalls += 1; return GroundPoint(y: 1, x: 2, raw: "ok") }
     func answer(image: URL, question: String) throws -> AnswerResult { answerCalls += 1; return AnswerResult(text: "pic", firstTokenMs: 0, totalMs: 0) }
     func answer(image: URL, question: String, progress: ReplyProgress?) throws -> AnswerResult { answerCalls += 1; progress?("pic"); return AnswerResult(text: "pic", firstTokenMs: 0, totalMs: 0) }
+}
+
+/// A server that takes the request and never answers.
+private final class SilentProtocol: URLProtocol, @unchecked Sendable {
+    static let open = Locked(0)
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() { Self.open.with { $0 += 1 } }
+    override func stopLoading() { Self.open.with { $0 -= 1 } }
+}
+
+private func serverModel(builtIn: CountingBuiltIn) throws -> ServerModel {
+    try ServerModel(
+        server: ModelServer(address: "http://127.0.0.1:9999", model: "m"), builtIn: { builtIn }, session: stubbedSession()
+    )
 }
 
 @Suite(.serialized)
@@ -159,18 +183,101 @@ struct ServerModelTests {
         // IDs are case-sensitive; spaces trimmed; duplicates add up.
         let listed: [(String, Double)] = [(" A", log(0.5)), ("A", log(0.25)), ("B", log(0.125)), ("b", log(0.125))]
         let probs = try choiceProbabilities(listed, choices: ["A", "B", "C"])
-        #expect(abs(probs[0] - (0.75 / 0.9375)) < 0.001)
-        #expect(abs(probs[1] - (0.125 / 0.9375)) < 0.001) // only "B" matches, not "b"
-        #expect(abs(probs[2] - (0.0625 / 0.9375)) < 0.001) // missing gets half of smallest listed (0.125)
+        #expect(abs(probs[0] - 0.75) < 0.001)
+        #expect(abs(probs[1] - 0.125) < 0.001) // only "B" matches, not "b"
+        #expect(probs[2] == 0)
     }
 
-    @Test
-    func choiceProbabilitiesMissingGetsHalfSmallest() throws {
-        // A has 0.8, B missing, C has 0.2 -> B gets half of min(0.8,0.2)=0.1, then normalize
-        let probs = try choiceProbabilities([("A", log(0.8)), ("C", log(0.2))], choices: ["A", "B", "C"])
-        #expect(abs(probs[0] - (0.8 / 1.1)) < 0.0001)
-        #expect(abs(probs[1] - (0.1 / 1.1)) < 0.0001)
-        #expect(abs(probs[2] - (0.2 / 1.1)) < 0.0001)
+    @Test("A model that wanted to say something else is unsure, not 98% sure")
+    func choicesWithLittleProbability() throws {
+        let probs = try choiceProbabilities([("I", -0.01), ("yes", -7), ("no", -11)], choices: ["yes", "no"])
+        #expect(probs[0] > probs[1])
+        #expect(probs[0] < 0.01)
+    }
+
+    @Test("An unclear answer is not a yes")
+    func unclearVerification() throws {
+        let model = try serverModel(builtIn: CountingBuiltIn())
+        StubProtocol.set { _ in jsonResponse(logprobsResponse(tokens: [("I", -0.01), ("yes", -7), ("no", -11)])) }
+        defer { StubProtocol.set(nil) }
+        _ = try model.prepare([ModelElement(role: "AXButton", label: "OK")])
+        let verified = try model.verify(label: "OK", role: "AXButton", task: "press ok")
+        #expect(verified.text == "no")
+        #expect(verified.pYes < 0.01)
+    }
+
+    @Test("The second opinion on an agent's step comes from the built-in model")
+    func judgesWithBuiltIn() throws {
+        let builtIn = CountingBuiltIn()
+        let model = try serverModel(builtIn: builtIn)
+        StubProtocol.set { _ in
+            Issue.record("the server was asked")
+            throw URLError(.badServerResponse)
+        }
+        defer { StubProtocol.set(nil) }
+        #expect(try model.judge(instructions: "You judge.", question: "How?", answers: ["yes", "no"]) == [0.25, 0.75])
+    }
+
+    @Test("Without the server the built-in model answers everything, and the server is used again once it is back")
+    func builtInInstead() throws {
+        let builtIn = CountingBuiltIn()
+        let model = try serverModel(builtIn: builtIn)
+        let used = Locked<[ModelInUse]>([])
+        model.setOnUse { model in used.with { $0.append(model) } }
+        StubProtocol.set { _ in throw URLError(.cannotConnectToHost) }
+        defer { StubProtocol.set(nil) }
+
+        let elements = [ModelElement(role: "AXButton", label: "OK"), ModelElement(role: "AXButton", label: "Cancel")]
+        _ = try model.ensureReady()
+        #expect(try model.decide(elements, task: "ok", shortlist: nil).index == 1)
+        #expect(try model.verify(label: "OK", role: "AXButton", task: "ok").text == "built in")
+        #expect(builtIn.prepared == ["OK", "Cancel"])
+        _ = try model.prepareRouter(appName: "Safari", summary: "Go")
+        #expect(try model.route("press enter").route == .press)
+        #expect(builtIn.router == "Safari Go")
+        #expect(try model.generate("Hi", maxTokens: 5) == "built in")
+        #expect(used.with { $0 } == [.builtInInstead(address: "http://127.0.0.1:9999")])
+
+        StubProtocol.set { _ in jsonResponse(logprobsResponse(tokens: [("A", -0.01), ("none", -5)])) }
+        #expect(try model.decide(elements, task: "ok", shortlist: nil).index == 0)
+        #expect(used.with { $0.last } == .server(address: "http://127.0.0.1:9999", model: "m"))
+    }
+
+    @Test("A server that answers with an error is not replaced")
+    func errorIsNoReasonToSwitch() throws {
+        let builtIn = CountingBuiltIn()
+        let model = try serverModel(builtIn: builtIn)
+        StubProtocol.set { _ in jsonResponse(["error": ["message": "no such model"]], status: 404) }
+        defer { StubProtocol.set(nil) }
+        #expect(throws: SkyfallError.self) { try model.generate("Hi", maxTokens: 5) }
+        #expect(builtIn.ensureReadyCalls == 0)
+    }
+
+    @Test("Stop ends the call at once, and the calls after it")
+    func stopCancels() async throws {
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [SilentProtocol.self]
+        let builtIn = CountingBuiltIn()
+        let server = try ModelServer(address: "http://127.0.0.1:9999", model: "m")
+        let model = ServerModel(server: server, builtIn: { builtIn }, session: URLSession(configuration: config))
+        let stopped = Locked(false)
+        let started = ContinuousClock.now
+        let asked = Task.detached {
+            ModelStop.$isRequested.withValue({ stopped.with { $0 } }) {
+                (0..<2).map { _ in Result { try model.generate("Hi", maxTokens: 5) } }
+            }
+        }
+        while SilentProtocol.open.with({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        stopped.with { $0 = true }
+        for answer in await asked.value {
+            #expect(throws: CancellationError.self) { try answer.get() }
+        }
+        #expect(ContinuousClock.now - started < .seconds(5))
+        while SilentProtocol.open.with({ $0 }) > 0, ContinuousClock.now - started < .seconds(5) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(SilentProtocol.open.with { $0 } == 0) // the connection is closed too
+        #expect(builtIn.ensureReadyCalls == 0)
     }
 
     @Test
@@ -256,20 +363,15 @@ struct ServerModelTests {
     }
 
     @Test
-    func verifyAndJudge() throws {
+    func verify() throws {
         let server = try ModelServer(address: "http://127.0.0.1:9999", model: "m")
         let model = ServerModel(server: server, builtIn: { CountingBuiltIn() }, session: stubbedSession())
-        let bodies = Locked<[ [String: Any] ]>([])
         StubProtocol.set { req in
-            bodies.with { $0.append(decodeBody(req)) }
             let body = decodeBody(req)
             let msgs = body["messages"] as? [[String: Any]]
             let user = msgs?.last?["content"] as? String ?? ""
             if user.contains("Does clicking that element perform the request?") {
                 return jsonResponse(logprobsResponse(tokens: [("yes", -0.01), ("no", -4.0)]))
-            }
-            if msgs?.first?["content"] as? String == "You judge." {
-                return jsonResponse(logprobsResponse(tokens: [("good", -0.1), ("bad", -1.0)]))
             }
             return jsonResponse(logprobsResponse(tokens: [("A", -0.1), ("none", -1.0)]))
         }
@@ -279,14 +381,6 @@ struct ServerModelTests {
         let v = try model.verify(label: "OK", role: "AXButton", task: "press ok")
         #expect(v.text == "yes")
         #expect(v.pYes > 0.9)
-
-        let probs = try model.judge(instructions: "You judge.", question: "How?", answers: ["good", "bad"])
-        #expect(probs.count == 2)
-        #expect(probs[0] > probs[1])
-        let judgeBody = bodies.with { $0.last ?? [:] }
-        let judgeMsgs = judgeBody["messages"] as? [[String: Any]]
-        #expect(judgeMsgs?[0]["content"] as? String == "You judge.")
-        #expect(judgeMsgs?[1]["content"] as? String == "How?")
     }
 
     @Test("verify asks about the main screen, not the shuffled or the shortcut one")
@@ -345,7 +439,8 @@ struct ServerModelTests {
     @Test
     func notRunningErrorText() throws {
         let server = try ModelServer(address: "http://127.0.0.1:9999", model: "m")
-        let model = ServerModel(server: server, builtIn: { CountingBuiltIn() }, session: stubbedSession())
+        // Nor is there a built-in model to use instead.
+        let model = ServerModel(server: server, builtIn: { throw SkyfallError("not installed") }, session: stubbedSession())
         StubProtocol.set { _ in throw URLError(.cannotConnectToHost) }
         defer { StubProtocol.set(nil) }
         do {

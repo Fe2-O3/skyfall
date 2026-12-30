@@ -358,7 +358,10 @@ default; with no server set, nothing changes.
   The server must be on this Mac and must return token likelihoods (`logprobs`).
 - Pick a model that runs on this Mac. Skyfall cannot tell when a server on this Mac
   passes its requests on to another computer.
-- Pictures (grounding and screenshot questions) still use the built-in model.
+- Pictures (grounding and screenshot questions) and the second opinion on agents'
+  steps still use the built-in model.
+- If the server is not running, the built-in model answers and Skyfall says so.
+  It uses the server again as soon as that is back.
 - The built-in model is trained for Skyfall, a model on a server usually is not.
   In `bench tasks`, `gemma4:12b` on Ollama passed 49 of 52 tasks (built-in: 51) and
   a 2B model 31, so try the model you pick with `bench tasks` first.

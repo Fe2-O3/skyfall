@@ -69,6 +69,8 @@ public struct ModelServer: Equatable, Sendable {
     }
 }
 
+/// How likely the model finds each choice; 0 for one it does not list. Not
+/// scaled up to 1: a model that wanted to say something else stays unsure.
 public func choiceProbabilities(_ listed: [(token: String, logprob: Double)], choices: [String]) throws -> [Double] {
     guard !choices.isEmpty else { throw SkyfallError("no choices to score") }
     var masses = Array(repeating: 0.0, count: choices.count)
@@ -84,13 +86,7 @@ public func choiceProbabilities(_ listed: [(token: String, logprob: Double)], ch
         let said = listed.prefix(3).map { "\"\($0.token)\"" }.joined(separator: ", ")
         throw SkyfallError("the model on the server answered with none of the choices Skyfall gave it (it said \(said))")
     }
-    let smallest = masses.filter { $0 > 0 }.min() ?? 0
-    for i in masses.indices where masses[i] == 0 {
-        masses[i] = smallest / 2
-    }
-    let total = masses.reduce(0, +)
-    if total <= 0 { throw SkyfallError("this server or model gives no likelihoods (logprobs), which Skyfall needs") }
-    return masses.map { $0 / total }
+    return masses
 }
 
 private func isLetterID(_ choice: String) -> Bool {
@@ -118,6 +114,33 @@ private func matchChoice(token: String, choices: [String]) -> Int? {
     return match
 }
 
+/// Lets the caller of a model take its question back. A model call blocks its
+/// thread, so the call itself has to look.
+public enum ModelStop {
+    @TaskLocal public static var isRequested: @Sendable () -> Bool = { false }
+
+    static var isSet: Bool { isRequested() || Task.isCancelled }
+}
+
+/// The model that answers, for what the app says about it.
+public enum ModelInUse: Equatable, Sendable {
+    case builtIn
+    case server(address: String, model: String)
+    /// The server is not running, so the built-in model answers.
+    case builtInInstead(address: String)
+
+    public static func configured() -> ModelInUse {
+        guard let server = try? ModelServer.configured() else { return .builtIn }
+        return .server(address: server.url.absoluteString, model: server.model)
+    }
+}
+
+/// Thrown when nothing answers at the address.
+private struct ServerNotRunning: Error {
+    let address: String
+    var message: SkyfallError { SkyfallError("The model server is not running at \(address). Start it and try again.") }
+}
+
 public final class ServerModel: Model {
     private let server: ModelServer
     private let builtIn: () throws -> any Model
@@ -128,12 +151,16 @@ public final class ServerModel: Model {
     private var ready = false
     private var count = 0
     private var preparedLines: String?
+    private var preparedElements: [ModelElement] = []
     private var routerAppName: String?
     private var routerSummary: String = ""
+    private var inUse: ModelInUse
+    private var onUse: (@Sendable (ModelInUse) -> Void)?
 
     public init(server: ModelServer, builtIn: @escaping () throws -> any Model, session: URLSession? = nil) {
         self.server = server
         self.builtIn = builtIn
+        inUse = .server(address: server.url.absoluteString, model: server.model)
         if let session {
             self.session = session
         } else {
@@ -167,6 +194,32 @@ public final class ServerModel: Model {
         return config
     }
 
+    /// Called when the built-in model takes over, and when the server is back.
+    public func setOnUse(_ report: @escaping @Sendable (ModelInUse) -> Void) {
+        lock.withLock { onUse = report }
+    }
+
+    private func answered(by model: ModelInUse) {
+        let report = lock.withLock { () -> (@Sendable (ModelInUse) -> Void)? in
+            guard inUse != model else { return nil }
+            inUse = model
+            return onUse
+        }
+        report?(model)
+    }
+
+    /// Asks the server; the built-in model answers when nothing runs there. The
+    /// next question goes to the server again.
+    private func orBuiltIn<T>(_ ask: () throws -> T, _ instead: (any Model) throws -> T) throws -> T {
+        do {
+            return try ask()
+        } catch let error as ServerNotRunning {
+            answered(by: .builtInInstead(address: error.address))
+            guard let model = try? ensureBuiltIn(), (try? model.ensureReady()) != nil else { throw error.message }
+            return try instead(model)
+        }
+    }
+
     public var name: String { "server(\(server.model))" }
     public var loadMs: Double { 0 }
 
@@ -187,15 +240,16 @@ public final class ServerModel: Model {
         lock.lock()
         if ready { lock.unlock(); return 0 }
         lock.unlock()
-        let p = try choiceRequest(system: "Reply with one word.", user: "yes or no?", choices: ["yes", "no"], timeout: 120)
-        _ = p
-        lock.lock(); ready = true; lock.unlock()
-        return 0
+        return try orBuiltIn({
+            _ = try choiceRequest(system: "Reply with one word.", user: "yes or no?", choices: ["yes", "no"], timeout: 120)
+            lock.withLock { ready = true }
+            return 0
+        }, { try $0.ensureReady() })
     }
 
     public func prepare(_ elements: [ModelElement]) throws -> Double {
         let lines = prefixLines(selection(elements, task: "", shortlist: nil).candidates)
-        lock.lock(); preparedLines = lines; lock.unlock()
+        lock.withLock { (preparedLines, preparedElements) = (lines, elements) }
         return 0
     }
 
@@ -203,8 +257,12 @@ public final class ServerModel: Model {
 
     public func decide(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision {
         let prepared = preparedSelection(elements, task: task, shortlist: shortlist)
-        lock.withLock { preparedLines = prepared.lines } // what `verify` asks about
-        return try decide(prepared, task: task, map: { $0 })
+        // What `verify` asks about.
+        lock.withLock { (preparedLines, preparedElements) = (prepared.lines, prepared.indices.map { elements[$0] }) }
+        return try orBuiltIn(
+            { try decide(prepared, task: task, map: { $0 }) },
+            { try $0.decide(elements, task: task, shortlist: shortlist) }
+        )
     }
 
     private func decide(
@@ -224,11 +282,17 @@ public final class ServerModel: Model {
         let permutation = shufflePermutation(elements)
         let shuffled = permutation.map { elements[$0] }
         let prepared = preparedSelection(shuffled, task: task, shortlist: shortlist)
-        return try decide(prepared, task: task, map: { permutation[$0] })
+        return try orBuiltIn(
+            { try decide(prepared, task: task, map: { permutation[$0] }) },
+            { try $0.decideShuffled(elements, task: task, shortlist: shortlist) }
+        )
     }
 
     public func decideShortcuts(_ elements: [ModelElement], task: String, shortlist: Int?) throws -> ModelDecision {
-        try decide(preparedSelection(elements, task: task, shortlist: shortlist), task: task, map: { $0 })
+        try orBuiltIn(
+            { try decide(preparedSelection(elements, task: task, shortlist: shortlist), task: task, map: { $0 }) },
+            { try $0.decideShortcuts(elements, task: task, shortlist: shortlist) }
+        )
     }
 
     public func prepareRouter(appName: String?, summary: String) throws -> Double {
@@ -240,24 +304,36 @@ public final class ServerModel: Model {
         lock.lock(); let appName = routerAppName; let summary = routerSummary; lock.unlock()
         let started = DispatchTime.now()
         let targets = routerTargets(useLetters: true)
-        let probs = try choiceRequest(system: routerSystemText(appName: appName, summary: summary, useLetters: true), user: task, choices: targets, timeout: 60)
-        let best = bestIndex(probs)
-        return RouteDecision(
-            route: routeFromTarget(targets[best], useLetters: true), p: probs[best], prefillMs: 0, routeMs: elapsedMsPublic(started)
-        )
+        return try orBuiltIn({
+            let probs = try choiceRequest(system: routerSystemText(appName: appName, summary: summary, useLetters: true), user: task, choices: targets, timeout: 60)
+            let best = bestIndex(probs)
+            return RouteDecision(
+                route: routeFromTarget(targets[best], useLetters: true), p: probs[best], prefillMs: 0, routeMs: elapsedMsPublic(started)
+            )
+        }, {
+            _ = try $0.prepareRouter(appName: appName, summary: summary)
+            return try $0.route(task)
+        })
     }
 
     public func verify(label: String, role: String, task: String) throws -> VerifyResult {
-        lock.lock(); let lines = preparedLines; lock.unlock()
+        let (lines, elements) = lock.withLock { (preparedLines, preparedElements) }
         guard let lines else { throw SkyfallError("no prepared screen for verification") }
         let started = DispatchTime.now()
-        let probs = try choiceRequest(system: decideSystemText(lines), user: verifyUserText(task: task, label: label, role: role), choices: ["yes", "no"], timeout: 60)
-        let ms = elapsedMsPublic(started)
-        return VerifyResult(text: probs[0] >= 0.5 ? "yes" : "no", pYes: probs[0], firstTokenMs: ms, totalMs: ms)
+        return try orBuiltIn({
+            let probs = try choiceRequest(system: decideSystemText(lines), user: verifyUserText(task: task, label: label, role: role), choices: ["yes", "no"], timeout: 60)
+            let ms = elapsedMsPublic(started)
+            return VerifyResult(text: probs[0] >= 0.5 ? "yes" : "no", pYes: probs[0], firstTokenMs: ms, totalMs: ms)
+        }, {
+            _ = try $0.prepare(elements)
+            return try $0.verify(label: label, role: role, task: task)
+        })
     }
 
+    /// Always the built-in model: the threshold for the second opinion on an
+    /// agent's step was measured on it, and says nothing about another one.
     public func judge(instructions: String, question: String, answers: [String]) throws -> [Double] {
-        try choiceRequest(system: instructions, user: question, choices: answers, timeout: 60)
+        try ensureBuiltIn().judge(instructions: instructions, question: question, answers: answers)
     }
 
     public func generate(_ prompt: String, maxTokens: Int) throws -> String {
@@ -265,10 +341,11 @@ public final class ServerModel: Model {
     }
 
     public func generate(_ prompt: String, maxTokens: Int, progress: ReplyProgress?) throws -> String {
-        let text = try textRequest(prompt, maxTokens: maxTokens, timeout: 60)
-        let cleaned = stripThinking(text)
-        if let progress { progress(cleaned) }
-        return cleaned
+        try orBuiltIn({
+            let cleaned = stripThinking(try textRequest(prompt, maxTokens: maxTokens, timeout: 60))
+            if let progress { progress(cleaned) }
+            return cleaned
+        }, { try $0.generate(prompt, maxTokens: maxTokens, progress: progress) })
     }
 
     public func ground(image: URL, target: String) throws -> GroundPoint {
@@ -346,6 +423,7 @@ public final class ServerModel: Model {
     }
 
     private func perform(_ request: URLRequest) throws -> Data {
+        if ModelStop.isSet { throw CancellationError() }
         let sem = DispatchSemaphore(value: 0)
         let box = ResultBox()
         let task = session.dataTask(with: request) { data, response, error in
@@ -355,7 +433,11 @@ public final class ServerModel: Model {
             sem.signal()
         }
         task.resume()
-        sem.wait()
+        while sem.wait(timeout: .now() + .milliseconds(20)) == .timedOut {
+            guard ModelStop.isSet else { continue }
+            task.cancel()
+            throw CancellationError()
+        }
         if let error = box.error {
             throw mapError(error)
         }
@@ -365,6 +447,7 @@ public final class ServerModel: Model {
         guard (200..<300).contains(http.statusCode) else {
             throw SkyfallError(serverErrorMessage(data: data, status: http.statusCode))
         }
+        answered(by: .server(address: server.url.absoluteString, model: server.model))
         return data
     }
 
@@ -373,7 +456,7 @@ public final class ServerModel: Model {
         if ns.domain == NSURLErrorDomain {
             switch ns.code {
             case NSURLErrorCannotConnectToHost, NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed, NSURLErrorNetworkConnectionLost:
-                return SkyfallError("The model server is not running at \(server.url.absoluteString). Start it and try again.")
+                return ServerNotRunning(address: server.url.absoluteString)
             case NSURLErrorTimedOut:
                 return SkyfallError("The model server at \(server.url.absoluteString) took too long to answer. Is it loaded and running?")
             case NSURLErrorAppTransportSecurityRequiresSecureConnection:
@@ -385,7 +468,7 @@ public final class ServerModel: Model {
         if (error as? SkyfallError) != nil { return error }
         let msg = ns.localizedDescription
         if msg.lowercased().contains("connect") {
-            return SkyfallError("The model server is not running at \(server.url.absoluteString). Start it and try again.")
+            return ServerNotRunning(address: server.url.absoluteString)
         }
         return SkyfallError("Could not reach the model server at \(server.url.absoluteString): \(msg)")
     }
