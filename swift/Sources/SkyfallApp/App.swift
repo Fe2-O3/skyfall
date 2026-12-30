@@ -1239,7 +1239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.session?.setMicEnabled(true)
         }
         settings.onOpenHistory = { [weak self] in self?.showActionLog() }
-        settings.onModelServerChange = { [weak self] in
+        ModelServerChoice.shared.onChange = { [weak self] in
             guard let real = self?.driver as? RealSession else { return }
             // Loads again, now with or without the server.
             Task { try? await real.exchangeModel {} }

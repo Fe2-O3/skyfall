@@ -1435,6 +1435,7 @@ struct LocalModelBadgeView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                ModelServerSwitch()
             }
             .frame(maxWidth: 280, alignment: .leading)
             .padding(12)

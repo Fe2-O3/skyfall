@@ -102,11 +102,12 @@
 "models.use" = "Use";
 "models.use.label" = "Use %@";
 "models.inUse" = "In use";
-"models.server.title" = "Use your own model server or gateway";
-"models.server.detail" = "Any OpenAI-compatible address on this Mac, for example Ollama. When off, Skyfall uses its own model.";
+"models.server.title" = "Which model answers";
+"models.server.detail" = "Your server can be any OpenAI-compatible address on this Mac, for example Ollama.";
 "models.server.inUse" = "In use: %@. Questions about pictures still go to Skyfall’s own model.";
-"models.server.off" = "Off";
-"models.server.stop" = "Stop Using";
+"models.server.own" = "Skyfall’s own model";
+"models.server.yours" = "Your model server";
+"models.server.yours.name" = "Your model server: %@";
 "models.server.address" = "Address";
 "models.server.find" = "Find Models";
 "models.server.model" = "Model";

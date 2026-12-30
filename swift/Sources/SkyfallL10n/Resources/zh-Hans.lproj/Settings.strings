@@ -102,11 +102,12 @@
 "models.use" = "使用";
 "models.use.label" = "使用 %@";
 "models.inUse" = "使用中";
-"models.server.title" = "使用你自己的模型服务器或网关";
-"models.server.detail" = "这台 Mac 上任何兼容 OpenAI 的地址，例如 Ollama。关闭时，Skyfall 使用自带的模型。";
+"models.server.title" = "由哪个模型回答";
+"models.server.detail" = "你的服务器可以是这台 Mac 上任何兼容 OpenAI 的地址，例如 Ollama。";
 "models.server.inUse" = "使用中：%@。有关图片的问题仍由 Skyfall 自带的模型处理。";
-"models.server.off" = "关闭";
-"models.server.stop" = "停止使用";
+"models.server.own" = "Skyfall 自带的模型";
+"models.server.yours" = "你的模型服务器";
+"models.server.yours.name" = "你的模型服务器：%@";
 "models.server.address" = "地址";
 "models.server.find" = "查找模型";
 "models.server.model" = "模型";

@@ -352,6 +352,8 @@ default; with no server set, nothing changes.
 
 - Turn it on in Settings › Models › Language model. Skyfall asks the model a test
   question first and uses it only when it can.
+- To go back to Skyfall's own model, pick it there or in the model badge on the card.
+  Your server is remembered, so you can pick it again the same way.
 - Or set `SKYFALL_MODEL_SERVER` and `SKYFALL_MODEL_SERVER_NAME` (or the
   `skyfall.modelServer` / `skyfall.modelServerName` defaults): the server address
   (for example `http://127.0.0.1:11434`, or only `:11434`) and the model name the server exposes.
