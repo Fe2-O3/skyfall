@@ -362,9 +362,17 @@ default; with no server set, nothing changes.
   steps still use the built-in model.
 - If the server is not running, the built-in model answers and Skyfall says so.
   It uses the server again as soon as that is back.
-- The built-in model is trained for Skyfall, a model on a server usually is not.
-  In `bench tasks`, `gemma4:12b` on Ollama passed 49 of 52 tasks (built-in: 51) and
-  a 2B model 31, so try the model you pick with `bench tasks` first.
+- The built-in model is trained for Skyfall, a model on a server usually is not, so
+  try the model you pick with `bench tasks` first. On one M3 Max, both on the same day
+  (2026-12-30, with other programs running):
+
+  | `bench tasks` | Passed | Time per task, median | 9 of 10 tasks within |
+  |---|---|---|---|
+  | Built-in model | 49 of 52 | 0.8 s | 4.9 s |
+  | `gemma4:12b` on Ollama | 50 of 52 | 4.4 s | 6.4 s |
+
+  In the last 19 tasks, when the Mac was calmer, it was 0.5 s and 4.5 s. A 2B model on
+  a server passed 31 of 52 in an earlier run.
 
 ## Voice
 

@@ -215,7 +215,10 @@ public final class ServerModel: Model {
             return try ask()
         } catch let error as ServerNotRunning {
             answered(by: .builtInInstead(address: error.address))
+            // Loading it takes seconds, and its answer cannot be stopped.
+            if ModelStop.isSet { throw CancellationError() }
             guard let model = try? ensureBuiltIn(), (try? model.ensureReady()) != nil else { throw error.message }
+            if ModelStop.isSet { throw CancellationError() }
             return try instead(model)
         }
     }

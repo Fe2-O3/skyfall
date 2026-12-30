@@ -253,6 +253,22 @@ struct ServerModelTests {
         #expect(builtIn.ensureReadyCalls == 0)
     }
 
+    @Test("After Stop the built-in model is not loaded for a server that is gone")
+    func stopBeforeFallback() throws {
+        let builtIn = CountingBuiltIn()
+        let model = try serverModel(builtIn: builtIn)
+        let stopped = Locked(false)
+        StubProtocol.set { _ in
+            stopped.with { $0 = true }
+            throw URLError(.cannotConnectToHost)
+        }
+        defer { StubProtocol.set(nil) }
+        ModelStop.$isRequested.withValue({ stopped.with { $0 } }) {
+            #expect(throws: CancellationError.self) { try model.generate("Hi", maxTokens: 5) }
+        }
+        #expect(builtIn.ensureReadyCalls == 0)
+    }
+
     @Test("Stop ends the call at once, and the calls after it")
     func stopCancels() async throws {
         let config = URLSessionConfiguration.ephemeral
