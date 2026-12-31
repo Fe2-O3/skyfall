@@ -9,7 +9,7 @@
   and "attach a photo" finds Media, although the request does not use the control's name.
 - **Fix:** "Schedule a meeting" in Calendar clicks Add Event, not Inbox.
 - **Your own speech server (optional):** in Settings › Models › Speech recognition, add
-  a speech server on this Mac, such as FluidVoice, WhisperKit, mlx-serve or Ollama, and Skyfall
+  a speech server on this Mac, such as WhisperKit, FluidVoice, mlx-serve or Ollama, and Skyfall
   listens with it. You can save several by name and change between them. It is off by default,
   and only a server that passes a short test is used.
 

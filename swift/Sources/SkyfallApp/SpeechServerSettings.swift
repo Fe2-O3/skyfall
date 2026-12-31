@@ -12,11 +12,11 @@ struct SpeechServerSuggestion: Equatable {
     var tip: String?
 
     static let all = [
+        Self(name: "WhisperKit", port: 50060, command: "whisperkit-cli serve", tip: "tip.run"),
         Self(
             name: "FluidVoice", port: 47733,
             command: "defaults write com.FluidApp.app LocalAPIEnabled -bool true", tip: "tip.fluidVoice"
         ),
-        Self(name: "WhisperKit", port: 50060, command: "whisperkit-cli serve", tip: "tip.run"),
         Self(name: "mlx-serve", port: 11234),
         Self(name: "Ollama", port: 11434),
     ]

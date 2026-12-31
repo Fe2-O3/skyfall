@@ -400,7 +400,7 @@ phrase, because a used one loses words. The code is in
 
 Your own speech server can replace Parakeet too: any address on this Mac with
 OpenAI's route for speech, `/v1/audio/transcriptions`. In
-Settings › Models › Speech recognition, press Add and pick FluidVoice, WhisperKit,
+Settings › Models › Speech recognition, press Add and pick WhisperKit, FluidVoice,
 mlx-serve or Ollama to start from its usual address, or Other to enter your own
 (`50060` is enough for `http://localhost:50060`). Choose a model if the server has
 several, and press Test and Use. It is saved under its name, so you can set up
