@@ -271,6 +271,9 @@ public struct SkyfallBarView: View {
     }
 
     private func statusWords(l10n: L10n) -> String {
+        if let words = snapshot.dictating {
+            return words.isEmpty ? l10n.string("dictation.recording", table: .session) : Self.end(of: words)
+        }
         if let text = SessionDisplay(l10n).status(snapshot) { return text }
         let key = shownState == .listening && snapshot.awaitsPhrase ? "bar.wake" : "state." + shownState.rawValue
         return l10n.string(key, table: .session)
@@ -278,6 +281,17 @@ public struct SkyfallBarView: View {
 
     private var shownState: SessionState {
         snapshot.state == .micMuted && snapshot.micEnabled ? .listening : snapshot.state
+    }
+
+    /// The last words, as many as fit on the bar's three lines.
+    static func end(of words: String, limit: Int = 150) -> String {
+        var room = limit
+        // Chinese and Korean letters are about twice as wide.
+        let count = words.reversed().prefix { room -= $0.isASCII ? 1 : 2; return room >= 0 }.count
+        guard count < words.count else { return words }
+        let end = words.suffix(count)
+        // Not from the middle of a word, where there are spaces.
+        return "\u{2026} " + (end.firstIndex(of: " ").map { end[$0...].dropFirst() } ?? end)
     }
 
     static func timerString(_ elapsed: TimeInterval, l10n: L10n = .english) -> String {

@@ -492,3 +492,15 @@
 "shortcuts.control" = "⌃Space";
 "shortcuts.controlShift" = "⌃⇧Space";
 "shortcuts.unavailable" = "Skyfall: 요청 입력 단축키를 사용할 수 없습니다";
+/* Dictation */
+"dictation.title" = "받아쓰기";
+"dictation.key" = "누르고 말해 받아쓰기";
+"dictation.key.apple" = "Apple 음성 모델에서는 사용할 수 없습니다. 아래에서 다른 모델을 선택하세요.";
+"dictation.key.detail" = "키를 누르고 말한 뒤 손을 떼면 커서가 있는 곳에 단어가 입력됩니다. 어떤 앱에서나 됩니다.";
+"dictation.cleanup" = "받아쓴 글 다듬기";
+"dictation.cleanup.detail" = "Skyfall의 언어 모델로 군말과 반복을 지웁니다. 고쳐 말한 부분도 때로는 정리합니다.";
+"dictation.key.off" = "끔";
+"dictation.key.rightOption" = "오른쪽 ⌥ Option";
+"dictation.key.rightCommand" = "오른쪽 ⌘ Command";
+"dictation.key.function" = "Fn";
+"dictation.key.leftControl" = "왼쪽 ⌃ Control";

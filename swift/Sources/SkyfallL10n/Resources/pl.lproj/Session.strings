@@ -272,3 +272,13 @@
 "reason.noChange" = "Wykonano „%@”, ale ekran się nie zmienił.";
 "reason.noNext" = "Wykonano „%@” i nie wiem, co dalej. Sprawdź, czy wszystko jest gotowe.";
 "reason.lookAgain" = "%@. Spójrz ponownie.";
+// Dictation
+"dictation.recording" = "Dyktowanie. Puść klawisz, aby wpisać.";
+"dictation.noWords" = "Nie słychać żadnych słów.";
+"dictation.otherApp" = "Na wierzch wysunęła się inna aplikacja. Twoje słowa są skopiowane: naciśnij ⌘V.";
+"dictation.noCleanup" = "Wpisano bez poprawek. Model Skyfalla nie dał użytecznej odpowiedzi.";
+"dictation.error.busy" = "Skyfall jest zajęty żądaniem. Dyktuj, gdy skończy.";
+"dictation.error.noMicrophone" = "Skyfall nie może użyć mikrofonu. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Mikrofon.";
+"dictation.error.noSpeechModel" = "Model mowy nie jest gotowy. Sprawdź Ustawienia › Modele.";
+"dictation.error.appleSpeech" = "Dyktowanie nie działa z modelem mowy Apple. Wybierz inny w Ustawieniach › Modele.";
+"dictation.error.blocked" = "Skyfall ma nigdy nie działać w aplikacji %@. Możesz to zmienić w Ustawieniach › Działania.";

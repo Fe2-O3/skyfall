@@ -1,0 +1,148 @@
+import AppKit
+import Foundation
+import SkyfallCore
+import SkyfallVoice
+import Testing
+@testable import SkyfallSession
+
+struct DictationTests {
+    @Test("A held key in a silent room is nothing said")
+    func silence() {
+        #expect(!DictationAudio.hasSound([]))
+        #expect(!DictationAudio.hasSound([Float](repeating: 0.0004, count: 32_000)))
+        #expect(DictationAudio.hasSound([Float](repeating: 0, count: 32_000) + [Float](repeating: 0.02, count: 1600)))
+    }
+
+    @Test("A long recording is cut where it is quiet, and nothing is lost")
+    func pieces() {
+        let short = [Float](repeating: 0.1, count: 16_000)
+        #expect(DictationAudio.pieces(short) == [short])
+        // Two pauses: at 20 s, and at 41 s.
+        var long = (0..<(50 * 16_000)).map { Float($0 % 7) / 100 + 0.02 }
+        for pause in [20, 41] { for i in pause * 16_000..<pause * 16_000 + 8000 { long[i] = 0 } }
+        let pieces = DictationAudio.pieces(long)
+        #expect(pieces.flatMap { $0 } == long)
+        #expect(pieces.count == 3)
+        #expect((320_000...328_000).contains(pieces[0].count))
+        #expect((656_000...664_000).contains(pieces[0].count + pieces[1].count))
+    }
+
+    @Test("The words get the space they need, and never a line break")
+    func spaces() {
+        #expect(BeforeCursor.nothing.fit(" See you at noon. ") == "See you at noon.")
+        #expect(BeforeCursor.text(".").fit("See you.") == " See you.")
+        #expect(BeforeCursor.text(" ").fit("See you.") == "See you.")
+        #expect(BeforeCursor.text("\n").fit("See you.") == "See you.")
+        #expect(BeforeCursor.text("(").fit("see you") == "see you")
+        #expect(BeforeCursor.unknown.fit("one\ntwo\r\n") == "one two ")
+        #expect(BeforeCursor.password.fit("open sesame") == "open sesame")
+        #expect(BeforeCursor.unknown.fit(" \n") == "")
+    }
+
+    @MainActor @Test("Paragraphs are pasted, and the person's clipboard comes back")
+    func paste() async throws {
+        let board = NSPasteboard(name: .init("skyfall-test-\(UUID().uuidString)"))
+        defer { board.releaseGlobally() }
+        board.clearContents()
+        board.setString("mine", forType: .string)
+        var pasted: String?
+        DictationPaste.paste("Hi Sam,\n\nThanks.", to: board) {
+            #expect($0 == KeyCombo(modifiers: ["command"], key: "v"))
+            pasted = board.string(forType: .string)
+        }
+        #expect(pasted == "Hi Sam,\n\nThanks.")
+        for _ in 0..<100 where board.string(forType: .string) != "mine" { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(board.string(forType: .string) == "mine")
+    }
+
+    /// `SKYFALL_TEST_DICTATION_CLIPS`: a folder of recordings with their text;
+    /// `SKYFALL_TEST_DICTATION_ENGINE`: which engine writes them down.
+    @MainActor @Test("A real engine writes recordings down, also joined to a long one",
+        .enabled(if: ProcessInfo.processInfo.environment["SKYFALL_TEST_DICTATION_CLIPS"] != nil))
+    func realEngine() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let kind = try #require(VoiceEngineKind(rawValue: environment["SKYFALL_TEST_DICTATION_ENGINE"] ?? "peelListen"))
+        let session = UnifiedVoiceSession(kind: kind)
+        defer { session.stop() }
+        try await session.start(modelsRoot: SkyfallCore.modelRoot())
+        let folder = URL(fileURLWithPath: try #require(environment["SKYFALL_TEST_DICTATION_CLIPS"]))
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "wav" }.sorted { $0.path < $1.path }
+        var right = 0, all: [Float] = [], times: [Double] = []
+        for file in files {
+            let samples = try WavFile.readMono16k(file).samples
+            if all.count < 60 * 16_000 { all += samples + [Float](repeating: 0, count: 6400) }
+            let said = try String(contentsOf: file.deletingPathExtension().appendingPathExtension("txt"), encoding: .utf8)
+            let start = Date()
+            let heard = try await session.transcribe(samples)
+            times.append(Date().timeIntervalSince(start) * 1000)
+            if normalizeText(heard) == normalizeText(said) { right += 1 }
+        }
+        print("dictation \(kind.rawValue): \(right) of \(files.count) exactly right, median \(Int(times.sorted()[times.count / 2])) ms")
+        let start = Date()
+        var long: [String] = []
+        for piece in DictationAudio.pieces(all) { long.append(try await session.transcribe(piece)) }
+        print("dictation long: \(all.count / 16_000) s in \(Int(Date().timeIntervalSince(start) * 1000)) ms: \(long.joined(separator: " | "))")
+    }
+}
+
+struct DictationCleanupSettingTests {
+    private func cleans(_ values: [String: Any]) throws -> Bool {
+        let suite = "skyfall.cleaner.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for (key, value) in values { defaults.set(value, forKey: key) }
+        return VoiceSettings(defaults: defaults).cleansDictation
+    }
+
+    @Test("Cleanup is on unless the person turns it off")
+    func choice() throws {
+        #expect(try cleans([:]))
+        #expect(try cleans([VoiceSettings.dictationCleanupKey: true]))
+        #expect(try cleans([VoiceSettings.dictationCleanupKey: false]) == false)
+    }
+}
+
+struct LiveDictationTests {
+    private let second = [Float](repeating: 0.1, count: DictationAudio.rate)
+
+    @Test func showsTheWordsAndWaitsForMore() async throws {
+        var live = LiveDictation()
+        #expect(try await live.words(in: second) { _ in "hello" } == "hello")
+        #expect(try await live.words(in: second) { _ in "hello" } == nil)
+        #expect(try await live.words(in: second + second) { _ in "hello there" } == "hello there")
+    }
+
+    @Test func silenceShowsNothing() async throws {
+        var live = LiveDictation()
+        #expect(try await live.words(in: [Float](repeating: 0, count: DictationAudio.rate)) { _ in "thank you" } == nil)
+    }
+
+    @Test("A long dictation is not written down from the start every time")
+    func settles() async throws {
+        var live = LiveDictation(longest: 2 * DictationAudio.rate)
+        let sound = second + second + second
+        var asked: [Int] = []
+        let words = try await live.words(in: sound) { asked.append($0.count); return "part\(asked.count)" }
+        #expect(words == "part1 part2")
+        #expect(live.start == asked[0] && asked.reduce(0, +) == sound.count)
+        let start = live.start
+        asked = []
+        let more = try await live.words(in: Array((sound + second).dropFirst(start))) { asked.append($0.count); return "end" }
+        #expect(more?.hasPrefix("part1 ") == true)
+        #expect(asked.reduce(0, +) == sound.count + second.count - start)
+    }
+
+    @Test func theBarShowsThemOnlyWhileDictating() {
+        var snapshot = SessionSnapshot()
+        snapshot.apply(.dictated("late"))
+        #expect(snapshot.dictating == nil && !snapshot.isAttending(wakes: false))
+        snapshot.apply(.dictating(""))
+        // Also with the microphone off, and however long it takes.
+        #expect(snapshot.isAttending(wakes: true, now: Date().addingTimeInterval(60)))
+        snapshot.apply(.dictated("hello there"))
+        #expect(snapshot.dictating == "hello there")
+        snapshot.apply(.dictating(nil))
+        #expect(!snapshot.isAttending(wakes: false))
+    }
+}

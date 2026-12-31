@@ -492,3 +492,15 @@
 "shortcuts.control" = "⌃空格键";
 "shortcuts.controlShift" = "⌃⇧空格键";
 "shortcuts.unavailable" = "Skyfall 无法使用输入请求的快捷键";
+/* Dictation */
+"dictation.title" = "听写";
+"dictation.key" = "按住听写";
+"dictation.key.apple" = "Apple 语音模型不支持。请在下方选择其他模型。";
+"dictation.key.detail" = "按住按键，说话，然后松开。文字会输入到光标所在的位置，适用于任何 App。";
+"dictation.cleanup" = "整理听写内容";
+"dictation.cleanup.detail" = "用 Skyfall 的语言模型去除口头禅和重复，有时也会去除改口前的词。";
+"dictation.key.off" = "关闭";
+"dictation.key.rightOption" = "右 ⌥ Option";
+"dictation.key.rightCommand" = "右 ⌘ Command";
+"dictation.key.function" = "Fn";
+"dictation.key.leftControl" = "左 ⌃ Control";

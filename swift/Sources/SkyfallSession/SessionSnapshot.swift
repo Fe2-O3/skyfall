@@ -23,6 +23,8 @@ public struct SessionSnapshot: Sendable {
     public var heardAt: Date?
     /// The talk key is down.
     public var holdingToTalk = false
+    /// The words dictated so far, "" before the first one; nil when nobody dictates.
+    public var dictating: String?
 
     // Request lifecycle.
     /// The current (or just-finished) request; nil when nothing has run.
@@ -125,6 +127,7 @@ public struct SessionSnapshot: Sendable {
         if statusIsError, errorIsAboutVoice { return true }
         if statusText != nil, let noticeAt, now.timeIntervalSince(noticeAt) < (statusIsError ? 8 : 4) { return true }
         if undoOffer != nil, let undoShownSince, now.timeIntervalSince(undoShownSince) < 15 { return true }
+        if dictating != nil { return true }
         guard micEnabled else { return false }
         // Turned on, and not listening yet.
         if state == .micMuted || holdingToTalk { return true }
@@ -206,6 +209,12 @@ public struct SessionSnapshot: Sendable {
             if holdingToTalk, !holding { heardAt = Date() }
             holdingToTalk = holding
             if holding { noticesHidden = false }
+        case let .dictating(words):
+            dictating = words
+            if words != nil { noticesHidden = false }
+        case let .dictated(words):
+            // Not when they come after the end.
+            if dictating != nil { dictating = words }
         case let .requestStarted(id, text):
             request = RequestInfo(id: id, text: text)
             requestedBy = nil

@@ -1110,6 +1110,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var globalMonitor: Any?
     private var localMonitor: Any?
     private var lastEsc: Date?
+    // Dictation: hold a key, talk, let go (DictationController.swift).
+    private let dictation = DictationController()
+    private var dictationKey = DictationKeyWatcher(.saved())
+    /// The app that was in front when the key came up: the words are for that one.
+    private var dictatesInto: NSRunningApplication?
+    /// The status item's image before dictation changed it.
+    private var dictationStatusImage: NSImage?
 
     init(
         demo: Bool, focusTest: Bool, logEvents: Bool = false, requestText: String? = nil,
@@ -1219,6 +1226,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.renderPanels(snapshot: self.store.snapshot)
         }
         settings.onTypeShortcutChange = { [weak self] _ in self?.installTypeShortcut() }
+        settings.onDictationKeyChange = { [weak self] in self?.updateDictationKey() }
         settings.onVoiceEngineChange = { [weak self] _ in
             guard let self, !self.demo else { return }
             self.startSession(demo: false)
@@ -1242,6 +1250,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Entries may have become too old while Skyfall was not running.
         Task.detached(priority: .utility) { ActionLog.shared.expire() }
 
+        installDictation()
         installGlobalMonitor()
         // --focus-test is --demo plus assertions (the mock timeline).
         if demo && !focusTest {
@@ -1747,6 +1756,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             MainActor.assumeIsolated {
                 self?.endHoldToTalk(event)
+                self?.handleDictation(event)
                 // Esc. Held down it is still one press: the first may have
                 // closed the text field, and the rest must not stop the request.
                 guard event.type == .keyDown, event.keyCode == 53, !event.isARepeat else { return }
@@ -1758,6 +1768,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         localMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
             let consumed = MainActor.assumeIsolated { () -> Bool in
                 self?.endHoldToTalk(event)
+                self?.handleDictation(event)
                 guard event.type == .keyDown, event.keyCode == 53, !event.isARepeat else { return false }
                 return self?.handleEscapeKey(modifiers: event.modifierFlags) ?? false
             }
@@ -1795,6 +1806,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             lastEsc = now
         }
         return false
+    }
+
+    // MARK: Dictation
+
+    private func installDictation() {
+        dictation.begin = { [weak self] in
+            guard let self, let real = driver as? RealSession else { throw DictationError.busy }
+            try real.beginDictation(in: NSWorkspace.shared.frontmostApplication)
+        }
+        dictation.cancel = { [weak self] in (self?.driver as? RealSession)?.cancelDictation() }
+        dictation.end = { [weak self] in
+            self?.dictatesInto = NSWorkspace.shared.frontmostApplication
+            return try await (self?.driver as? RealSession)?.endDictation() ?? ""
+        }
+        dictation.type = { [weak self] text in
+            guard let self, let app = dictatesInto else { return }
+            guard app == NSWorkspace.shared.frontmostApplication else {
+                // Typed now, the words would land somewhere else.
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                return sayDictation("\(DictationError.otherApp)")
+            }
+            try (driver as? RealSession)?.typeDictated(text, into: app)
+        }
+        dictation.onProblem = { [weak self] in self?.sayDictation($0) }
+        dictation.onPhase = { [weak self] phase in
+            guard let self else { return }
+            switch phase {
+            case .idle:
+                if let image = dictationStatusImage {
+                    statusItem?.button?.image = image
+                    dictationStatusImage = nil
+                }
+            case .recording, .writing:
+                if dictationStatusImage == nil { dictationStatusImage = statusItem?.button?.image }
+                let symbol = phase == .recording ? "mic.fill" : "ellipsis.circle"
+                statusItem?.button?.image = NSImage(
+                    systemSymbolName: symbol, accessibilityDescription: l10n.string("appName", table: .common)
+                )
+            }
+            store.snapshot.apply(.holdingToTalk(phase == .recording))
+            // While they are tidied the words stay on the bar.
+            if phase != .writing { store.snapshot.apply(.dictating(phase == .recording ? "" : nil)) }
+        }
+    }
+
+    private func sayDictation(_ line: String) {
+        store.snapshot.apply(.statusText(line))
+    }
+
+    private func handleDictation(_ event: NSEvent) {
+        guard event.type != .keyUp,
+            let edge = dictationKey.note(
+                isKeyDown: event.type == .keyDown, keyCode: event.keyCode, flags: event.modifierFlags
+            )
+        else { return }
+        dictation.note(edge)
+    }
+
+    /// The key may have changed in Settings; the old one stops at once.
+    private func updateDictationKey() {
+        let key = DictationKey.saved()
+        guard key != dictationKey.key else { return }
+        dictation.note(.cancelled)
+        dictationKey = DictationKeyWatcher(key)
     }
 
     // MARK: Menu bar extra
@@ -2105,7 +2181,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             released: { [weak self] in
                 (self?.driver as? RealSession)?.setHoldToTalkPressed(false)
             },
-            pressed: { [weak self] in (self?.driver as? RealSession)?.setHoldToTalkPressed(true) }
+            pressed: { [weak self] in
+                // The Option of ⌥Space may be the dictation key.
+                self?.dictation.note(.cancelled)
+                (self?.driver as? RealSession)?.setHoldToTalkPressed(true)
+            }
         )
     }
 

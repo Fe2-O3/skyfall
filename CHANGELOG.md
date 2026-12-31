@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Dictate into any app:** choose a key in Settings › Voice, hold it and talk. The bar shows
+  your words; let go and they are typed where your cursor is. Skyfall's language model can take
+  out ums and repeats first.
 - **Fix:** "Make this window half as wide" says that Skyfall can't resize a window by an
   amount, instead of clicking the zoom button, which made it full screen.
 - **Finds more controls in Finder, Notes, System Settings, Calendar and Freeform:** Skyfall

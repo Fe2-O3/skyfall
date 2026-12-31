@@ -492,3 +492,15 @@
 "shortcuts.control" = "⌃Spacja";
 "shortcuts.controlShift" = "⌃⇧Spacja";
 "shortcuts.unavailable" = "Skyfall: skrót do wpisywania poleceń jest niedostępny";
+/* Dictation */
+"dictation.title" = "Dyktowanie";
+"dictation.key" = "Przytrzymaj, aby dyktować";
+"dictation.key.apple" = "Nie działa z modelem mowy Apple. Wybierz inny poniżej.";
+"dictation.key.detail" = "Przytrzymaj klawisz, mów, puść. Słowa zostaną wpisane tam, gdzie jest kursor, w dowolnej aplikacji.";
+"dictation.cleanup" = "Poprawiaj dyktowany tekst";
+"dictation.cleanup.detail" = "Usuwa „yyy” i powtórzenia, a czasem też poprawione słowo, za pomocą modelu językowego Skyfall.";
+"dictation.key.off" = "Wyłączone";
+"dictation.key.rightOption" = "Prawy ⌥ Option";
+"dictation.key.rightCommand" = "Prawy ⌘ Command";
+"dictation.key.function" = "Fn";
+"dictation.key.leftControl" = "Lewy ⌃ Control";
