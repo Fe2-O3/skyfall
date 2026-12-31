@@ -183,7 +183,7 @@
 "speechServer.privacy" = "它会收到你说话的声音。Skyfall 无法得知它是否会转发出去。";
 "speechServer.looking" = "正在查找模型…";
 "speechServer.testing" = "正在测试服务器，模型可能需要先加载…";
-"speechServer.badAddress" = "请输入这台 Mac 上的地址，例如 http://127.0.0.1:50060。";
+"speechServer.badAddress" = "请输入这台 Mac 上的地址，例如 http://localhost:50060。";
 "speechServer.cloudModel" = "这个模型在别的电脑上运行。请选择在这台 Mac 上运行的模型。";
 "speechServer.noAnswer" = "这个地址没有响应。服务器在运行吗？";
 "speechServer.timedOut" = "服务器响应时间过长。";

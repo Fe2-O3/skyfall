@@ -171,7 +171,7 @@ private final class StubDetector: SegmentDetector {
         #expect(try await server.models() == [])
         stub.stop()
         let gone = try SpeechServer(address: "1")
-        await #expect(throws: SpeechServerError.notRunning("http://127.0.0.1:1")) { try await gone.models() }
+        await #expect(throws: SpeechServerError.notRunning("http://localhost:1")) { try await gone.models() }
     }
 
     @Test func marksForSilenceAreNoWords() {
@@ -187,7 +187,7 @@ private final class StubDetector: SegmentDetector {
         let settings = VoiceSettings(defaults: defaults)
         #expect(settings.engine == .parakeet)
         #expect(SpeechServer.configured(settings) == nil)
-        settings.speechServer = "http://127.0.0.1:50060"
+        settings.speechServer = "http://localhost:50060"
         settings.speechServerModel = "tiny"
         #expect(SpeechServer.configured(settings) == (try SpeechServer(address: "50060", model: "tiny")))
     }
@@ -232,6 +232,12 @@ private final class StubDetector: SegmentDetector {
         await session.flush()
         #expect(finals == ["all of it"])
         for await _ in cancelled {}
+    }
+
+    @Test("A port alone reaches a server that listens only on ::1, as WhisperKit does")
+    func portAlone() throws {
+        #expect(try SpeechServer(address: "50060").url.absoluteString == "http://localhost:50060")
+        #expect(try SpeechServer(address: ":50060").url.absoluteString == "http://localhost:50060")
     }
 
     @Test("A real server: every recording in a folder is heard as the text file beside it says",

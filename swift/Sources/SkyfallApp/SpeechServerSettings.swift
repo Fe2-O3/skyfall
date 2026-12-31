@@ -87,7 +87,7 @@ struct SpeechServerRow<Detector: View>: View {
                 }
             }
             HStack {
-                TextField(text("address"), text: $choice.address, prompt: Text(verbatim: "http://127.0.0.1:50060"))
+                TextField(text("address"), text: $choice.address, prompt: Text(verbatim: "http://localhost:50060"))
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(find)
                 Button(text("find"), action: find).disabled(choice.isWorking || choice.address.isEmpty)

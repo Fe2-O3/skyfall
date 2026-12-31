@@ -42,10 +42,11 @@ public struct SpeechServer: Equatable, Sendable {
     public let model: String
 
     /// "50060", ":50060" and "localhost:50060" are enough for `address`.
+    /// A port alone means localhost: some servers listen only on ::1, others only on 127.0.0.1.
     public init(address: String, model: String = "") throws {
         let typed = address.trimmingCharacters(in: .whitespacesAndNewlines)
         let port = typed.hasPrefix(":") ? String(typed.dropFirst()) : typed
-        let full = typed.contains("://") ? typed : Int(port) == nil ? "http://\(typed)" : "http://127.0.0.1:\(port)"
+        let full = typed.contains("://") ? typed : Int(port) == nil ? "http://\(typed)" : "http://localhost:\(port)"
         guard var parts = URLComponents(string: full),
               let scheme = parts.scheme?.lowercased(), scheme == "http" || scheme == "https",
               let host = parts.host?.lowercased(), ["127.0.0.1", "localhost", "::1", "[::1]"].contains(host),

@@ -21,9 +21,9 @@ import Testing
         settings.speechServer = "http://127.0.0.1:50060"
         choice.address = ":1"
         #expect(await choice.test() == false)
-        #expect(choice.state == .failed(.notRunning("http://127.0.0.1:1")))
+        #expect(choice.state == .failed(.notRunning("http://localhost:1")))
         await choice.findModels()
-        #expect(choice.state == .failed(.notRunning("http://127.0.0.1:1")))
+        #expect(choice.state == .failed(.notRunning("http://localhost:1")))
         #expect(settings.speechServer == "http://127.0.0.1:50060")
     }
 }

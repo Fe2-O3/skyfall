@@ -183,7 +183,7 @@
 "speechServer.privacy" = "Dostaje dźwięk tego, co mówisz. Skyfall nie widzi, czy serwer przekazuje go dalej.";
 "speechServer.looking" = "Szukanie modeli…";
 "speechServer.testing" = "Sprawdzanie serwera. Jego model może najpierw musieć się wczytać…";
-"speechServer.badAddress" = "Wpisz adres na tym Macu, na przykład http://127.0.0.1:50060.";
+"speechServer.badAddress" = "Wpisz adres na tym Macu, na przykład http://localhost:50060.";
 "speechServer.cloudModel" = "Ten model działa na innym komputerze. Wybierz taki, który działa na tym Macu.";
 "speechServer.noAnswer" = "Pod tym adresem nic nie odpowiada. Czy serwer jest uruchomiony?";
 "speechServer.timedOut" = "Serwer zbyt długo nie odpowiadał.";

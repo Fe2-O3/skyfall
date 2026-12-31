@@ -401,7 +401,7 @@ phrase, because a used one loses words. The code is in
 Your own speech server can replace Parakeet too: any address on this Mac with
 OpenAI's route for speech, `/v1/audio/transcriptions`. Enter it in
 Settings › Models › Speech recognition (`50060` is enough for
-`http://127.0.0.1:50060`), choose a model if the server has several, and press
+`http://localhost:50060`), choose a model if the server has several, and press
 Test and Use. It then also appears in Settings › Voice. Skyfall still finds
 sentences with Silero VAD, so a Mac without a downloaded speech model gets the
 speech runtime and the voice detector there. Each sentence goes to the server as a
