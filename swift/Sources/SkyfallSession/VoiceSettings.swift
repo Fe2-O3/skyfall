@@ -22,6 +22,8 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
     case peelListen
     /// Apple's on-device SpeechAnalyzer + DictationTranscriber.
     case appleSpeechAnalyzer
+    /// A server on this Mac that turns speech into text.
+    case speechServer
 
     public var displayName: String {
         switch self {
@@ -29,6 +31,7 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
         case .qwen3ASR: return "Qwen3-ASR 0.6B int8"
         case .peelListen: return "Peel Listen 1 int8"
         case .appleSpeechAnalyzer: return "Apple SpeechAnalyzer"
+        case .speechServer: return "Your speech server"
         }
     }
 
@@ -38,6 +41,7 @@ public enum VoiceEngineKind: String, Sendable, CaseIterable {
         case .qwen3ASR: return "Mandarin, English and mixed speech · needs a download"
         case .peelListen: return "English only · small and fast, needs a download"
         case .appleSpeechAnalyzer: return "Best at the names of your apps · on this Mac, no extra model"
+        case .speechServer: return "Any OpenAI-compatible speech address on this Mac"
         }
     }
 }
@@ -58,6 +62,8 @@ public struct VoiceSettings {
     public static let kokoroSpeakerIdKey = "skyfall.kokoroSpeakerId"
     public static let replyVoiceKey = "skyfall.replyVoice"
     public static let replySpeedKey = "skyfall.replySpeed"
+    public static let speechServerKey = "skyfall.speechServer"
+    public static let speechServerModelKey = "skyfall.speechServerModel"
 
     public static let defaultSpeechLanguage = "en-US"
     /// Times the system's own speaking rate.
@@ -182,5 +188,17 @@ public struct VoiceSettings {
             return min(max(speed, Self.replySpeeds.lowerBound), Self.replySpeeds.upperBound)
         }
         nonmutating set { defaults.set(newValue, forKey: Self.replySpeedKey) }
+    }
+
+    /// The address of the speech server that passed the test.
+    public var speechServer: String? {
+        get { defaults.string(forKey: Self.speechServerKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.speechServerKey) }
+    }
+
+    /// Its model; empty when the server has only one.
+    public var speechServerModel: String {
+        get { defaults.string(forKey: Self.speechServerModelKey) ?? "" }
+        nonmutating set { defaults.set(newValue, forKey: Self.speechServerModelKey) }
     }
 }

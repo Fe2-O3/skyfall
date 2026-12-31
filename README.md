@@ -398,6 +398,18 @@ phrase, because a used one loses words. The code is in
 [`SkyfallSession`](swift/Sources/SkyfallSession);
 `scripts/make_voice_diagram.py` draws the timeline.
 
+Your own speech server can replace Parakeet too: any address on this Mac with
+OpenAI's route for speech, `/v1/audio/transcriptions`. Enter it in
+Settings › Models › Speech recognition (`50060` is enough for
+`http://127.0.0.1:50060`), choose a model if the server has several, and press
+Test and Use. It then also appears in Settings › Voice. Skyfall still finds
+sentences with Silero VAD, so a Mac without a downloaded speech model gets the
+speech runtime and the voice detector there. Each sentence goes to the server as a
+16 kHz mono WAV file, followed by half a second of silence, because some models
+lose the last word without it. While you still speak, it also gets the
+unfinished sentence about once a second, for the live text. If the server is
+off, Skyfall says so once and uses it again as soon as it answers.
+
 ### Voice benchmarks
 
 `bench/voice/` measures the speech path: 30 spoken commands (the everyday
