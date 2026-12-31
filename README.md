@@ -399,10 +399,12 @@ phrase, because a used one loses words. The code is in
 `scripts/make_voice_diagram.py` draws the timeline.
 
 Your own speech server can replace Parakeet too: any address on this Mac with
-OpenAI's route for speech, `/v1/audio/transcriptions`. Enter it in
-Settings › Models › Speech recognition (`50060` is enough for
-`http://localhost:50060`), choose a model if the server has several, and press
-Test and Use. It then also appears in Settings › Voice. Skyfall still finds
+OpenAI's route for speech, `/v1/audio/transcriptions`. In
+Settings › Models › Speech recognition, press Add and pick FluidVoice, WhisperKit,
+mlx-serve or Ollama to start from its usual address, or Other to enter your own
+(`50060` is enough for `http://localhost:50060`). Choose a model if the server has
+several, and press Test and Use. It is saved under its name, so you can set up
+several and change between them; the one in use also appears in Settings › Voice. Skyfall still finds
 sentences with Silero VAD, so a Mac without a downloaded speech model gets the
 speech runtime and the voice detector there. Each sentence goes to the server as a
 16 kHz mono WAV file, followed by half a second of silence, because some models

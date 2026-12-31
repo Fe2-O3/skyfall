@@ -35,6 +35,25 @@ public enum SpeechServerError: Error, CustomStringConvertible, Equatable, Sendab
     }
 }
 
+/// One the person set up in Settings, under a name of their own.
+public struct SavedSpeechServer: Codable, Hashable, Sendable {
+    public let name: String
+    public let address: String
+    /// Empty for a server that has only one.
+    public let model: String
+
+    public init(name: String, address: String, model: String) {
+        (self.name, self.address, self.model) = (name, address, model)
+    }
+
+    public func isSameServer(as other: Self) -> Bool { address == other.address && model == other.model }
+
+    /// "localhost:50060 · whisper-tiny"
+    public var detail: String {
+        [address.replacing("http://", with: ""), model].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
 public struct SpeechServer: Equatable, Sendable {
     /// Without /v1.
     public let url: URL
@@ -115,7 +134,7 @@ public struct SpeechServer: Equatable, Sendable {
         request.httpMethod = "POST"
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
-        let answer = try await send(request)
+        let answer = try await sendWhenFree(request)
         guard let object = try? JSONSerialization.jsonObject(with: answer) as? [String: Any],
               let text = object["text"] as? String
         else { throw SpeechServerError.unreadable }
@@ -143,6 +162,22 @@ public struct SpeechServer: Equatable, Sendable {
         for sample in samples { number(Int16((max(-1, min(1, sample)) * 32_767).rounded())) }
         return data
     }
+
+    /// Some servers take one recording at a time and refuse a second one. The
+    /// unfinished sentence may still be there when the whole one comes.
+    private func sendWhenFree(_ request: URLRequest) async throws -> Data {
+        let giveUp = ContinuousClock.now + .seconds(10)
+        while true {
+            do {
+                return try await send(request)
+            } catch let SpeechServerError.server(message) where Self.saysBusy(message) && .now < giveUp {
+                try await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    /// FluidVoice answers 400 and "Wait for the active local API transcription to finish."
+    static func saysBusy(_ message: String) -> Bool { message.hasPrefix("Wait for ") || message == "HTTP 429" }
 
     private func send(_ request: URLRequest) async throws -> Data {
         let address = url.absoluteString

@@ -192,6 +192,38 @@ private final class StubDetector: SegmentDetector {
         #expect(SpeechServer.configured(settings) == (try SpeechServer(address: "50060", model: "tiny")))
     }
 
+    @Test("A server that takes one recording at a time is asked again")
+    func waitsForABusyServer() async throws {
+        let stub = try await StubServer { _ in
+            .init(status: 400, body: #"{"error":"Wait for the active local API transcription to finish."}"#)
+        }
+        defer { stub.stop() }
+        let server = try SpeechServer(address: stub.address)
+        async let heard = server.transcribe([0])
+        while stub.requests.count < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        stub.answer { _ in .init() }
+        #expect(try await heard == "open safari")
+    }
+
+    @Test func savedServersAreKept() throws {
+        let suite = "speech-servers-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = VoiceSettings(defaults: defaults)
+        #expect(settings.speechServers.isEmpty && settings.savedSpeechServer == nil)
+        let one = SavedSpeechServer(name: "WhisperKit", address: "http://localhost:50060", model: "")
+        let two = SavedSpeechServer(name: "Small", address: "http://localhost:11234", model: "tiny")
+        settings.speechServers = [one, two]
+        #expect(VoiceSettings(defaults: defaults).speechServers == [one, two])
+        #expect(settings.savedSpeechServer == nil, "saved is not chosen")
+        settings.speechServer = two.address
+        settings.speechServerModel = two.model
+        #expect(settings.savedSpeechServer == two)
+        #expect(one.detail == "localhost:50060" && two.detail == "localhost:11234 · tiny")
+        defaults.set(Data("x".utf8), forKey: VoiceSettings.speechServersKey)
+        #expect(settings.speechServers.isEmpty)
+    }
+
     @MainActor @Test("A server that is off is reported, and hears the next sentence once it runs")
     func sessionReportsAndRecovers() async throws {
         let stub = try await StubServer { _ in .init(status: 503, body: "") }

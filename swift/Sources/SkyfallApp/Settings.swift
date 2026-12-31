@@ -986,7 +986,9 @@ struct SpeechEngineRows: View {
         Picker(selection: $engine) {
             // The chosen one stays listed when its files are gone.
             ForEach(listed.filter { !missing.contains($0) || $0 == engine }, id: \.self) { kind in
-                Text(kind.title(l10n: l10n)).tag(kind)
+                // A server goes by the name the person gave it.
+                Text((kind == .speechServer ? VoiceSettings().savedSpeechServer?.name : nil) ?? kind.title(l10n: l10n))
+                    .tag(kind)
             }
         } label: {
             Text(l10n.string("voice.engine", table: .settings))
@@ -1037,7 +1039,7 @@ private struct ModelsSections: View {
             }
             if group == .speech {
                 appleRow
-                SpeechServerRow(engine: $voiceEngine) {
+                SpeechServerRows(engine: $voiceEngine) {
                     let detector = controller.detector
                     let status = controller.status(of: detector)
                     if status != .installed { row(detector, status: status) }

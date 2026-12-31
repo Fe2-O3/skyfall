@@ -64,6 +64,7 @@ public struct VoiceSettings {
     public static let replySpeedKey = "skyfall.replySpeed"
     public static let speechServerKey = "skyfall.speechServer"
     public static let speechServerModelKey = "skyfall.speechServerModel"
+    public static let speechServersKey = "skyfall.speechServers"
 
     public static let defaultSpeechLanguage = "en-US"
     /// Times the system's own speaking rate.
@@ -194,6 +195,20 @@ public struct VoiceSettings {
     public var speechServer: String? {
         get { defaults.string(forKey: Self.speechServerKey) }
         nonmutating set { defaults.set(newValue, forKey: Self.speechServerKey) }
+    }
+
+    /// All that were set up, so that changing back needs no typing.
+    public var speechServers: [SavedSpeechServer] {
+        get {
+            defaults.data(forKey: Self.speechServersKey)
+                .flatMap { try? JSONDecoder().decode([SavedSpeechServer].self, from: $0) } ?? []
+        }
+        nonmutating set { defaults.set(try? JSONEncoder().encode(newValue), forKey: Self.speechServersKey) }
+    }
+
+    /// The saved one that is in use.
+    public var savedSpeechServer: SavedSpeechServer? {
+        speechServers.first { $0.address == speechServer && $0.model == speechServerModel }
     }
 
     /// Its model; empty when the server has only one.

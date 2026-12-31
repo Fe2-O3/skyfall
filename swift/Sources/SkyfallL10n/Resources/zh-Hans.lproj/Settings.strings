@@ -174,6 +174,13 @@
 "models.detector.detail" = "判断一句话从哪里开始、到哪里结束。你的语音服务器需要它。";
 "speechServer.title" = "你的语音服务器";
 "speechServer.detail" = "这台 Mac 上任何兼容 OpenAI 的语音地址";
+"speechServer.add" = "添加";
+"speechServer.add.label" = "添加语音服务器";
+"speechServer.name" = "名称";
+"speechServer.other" = "其他…";
+"speechServer.edit" = "编辑…";
+"speechServer.tip.run" = "要启动它，请在“终端”中运行：";
+"speechServer.tip.fluidVoice" = "在“终端”中运行下面的命令后，其他 App 才能使用 FluidVoice。然后退出 FluidVoice 并重新打开：";
 "speechServer.address" = "地址";
 "speechServer.find" = "查找模型";
 "speechServer.model" = "模型";

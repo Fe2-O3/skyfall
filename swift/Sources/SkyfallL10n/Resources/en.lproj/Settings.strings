@@ -174,6 +174,13 @@
 "models.detector.detail" = "Hears where a sentence starts and ends. Your speech server needs it.";
 "speechServer.title" = "Your speech server";
 "speechServer.detail" = "Any OpenAI-compatible speech address on this Mac";
+"speechServer.add" = "Add";
+"speechServer.add.label" = "Add a speech server";
+"speechServer.name" = "Name";
+"speechServer.other" = "Other…";
+"speechServer.edit" = "Edit…";
+"speechServer.tip.run" = "To start it, run this in Terminal:";
+"speechServer.tip.fluidVoice" = "FluidVoice lets other apps in only after you run this in Terminal. Then quit FluidVoice and open it again:";
 "speechServer.address" = "Address";
 "speechServer.find" = "Find Models";
 "speechServer.model" = "Model";
