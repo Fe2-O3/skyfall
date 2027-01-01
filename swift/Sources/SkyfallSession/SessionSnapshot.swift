@@ -26,6 +26,8 @@ public struct SessionSnapshot: Sendable {
     /// The words dictated so far, "" before the first one; nil when nobody dictates.
     public var dictating: String?
     public var dictationWay = DictationWay.hold
+    /// Silence: soon it is typed.
+    public var dictationEnding = false
 
     // Request lifecycle.
     /// The current (or just-finished) request; nil when nothing has run.
@@ -211,10 +213,11 @@ public struct SessionSnapshot: Sendable {
             holdingToTalk = holding
             if holding { noticesHidden = false }
         case let .dictating(way):
-            dictating = way == nil ? nil : ""
+            (dictating, dictationEnding) = (way == nil ? nil : "", false)
             if let way { (dictationWay, noticesHidden) = (way, false) }
         // The app begins and ends it.
         case .dictate, .dictationPaused: break
+        case let .dictationEnding(ending): dictationEnding = ending
         case let .dictated(words):
             // Not when they come after the end.
             if dictating != nil { dictating = words }

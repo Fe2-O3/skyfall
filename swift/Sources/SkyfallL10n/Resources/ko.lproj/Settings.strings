@@ -517,3 +517,11 @@
 "dictation.record.press" = "키를 누르세요…";
 "dictation.record.refused" = "보조 키 하나, F 키, 또는 보조 키 두 개와 다른 키를 함께 사용하세요.";
 "dictation.record.taken" = "다른 단축키가 이미 사용 중입니다. 다른 키를 눌러 보세요.";
+"dictation.sounds" = "소리";
+"dictation.sounds.detail" = "키를 누르고 있지 않을 때, 시작과 끝에 소리가 납니다.";
+"dictation.words.title" = "내 단어";
+"dictation.words.detail" = "잘못 알아듣는 이름과 단어를 위한 목록입니다. 여러 가지로 들리면 쉼표로 구분해 한 칸에 적으세요.";
+"dictation.words.heard" = "이렇게 들림";
+"dictation.words.write" = "이렇게 쓰기";
+"dictation.words.add" = "단어 추가";
+"dictation.words.remove" = "제거";

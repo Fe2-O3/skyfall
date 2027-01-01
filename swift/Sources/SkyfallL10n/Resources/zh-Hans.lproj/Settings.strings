@@ -517,3 +517,11 @@
 "dictation.record.press" = "请按键…";
 "dictation.record.refused" = "请使用单个修饰键、F 键，或两个修饰键加一个按键。";
 "dictation.record.taken" = "该快捷键已被占用。请换一个。";
+"dictation.sounds" = "声音";
+"dictation.sounds.detail" = "不按住按键时，开始和结束各响一声。";
+"dictation.words.title" = "你的词语";
+"dictation.words.detail" = "用于总是听错的名字和词语。多种听法可写在同一栏，用英文逗号分隔。";
+"dictation.words.heard" = "听成";
+"dictation.words.write" = "写成";
+"dictation.words.add" = "添加词语";
+"dictation.words.remove" = "移除";

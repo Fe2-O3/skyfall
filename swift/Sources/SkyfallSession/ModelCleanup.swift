@@ -87,6 +87,15 @@ public struct ModelCleanup: Sendable {
         ["um"], ["umm"], ["uh"], ["uhm"], ["er"], ["erm"], ["ah"], ["eh"], ["hm"], ["hmm"], ["mm"], ["mhm"], ["you", "know"],
         ["so"], ["well"], ["okay"], ["ok"], ["euh"], ["äh"], ["ähm"], ["yyy"], ["eee"], ["嗯"], ["呃"], ["음"], ["어"],
     ]
+    /// Without the model: only the sounds that are never a word.
+    /// "Um" and "er" are words in other languages, so they need a comma.
+    static func withoutSounds(_ text: String) -> String {
+        let sound = #/(?:,\s*)?\b(?:(?:umm+|u+h+m*|e+rm+|hm+)\b(?:\s*[,.\u{2026}]+(?=\s|$))?|(?:um|er)\s*[,\u{2026}])\s*/#.ignoresCase()
+        let rest = text.replacing(sound, with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard rest.contains(where: \.isLetter) else { return text }
+        return text.first?.isUppercase == true ? rest.prefix(1).uppercased() + rest.dropFirst() : rest
+    }
+
     /// What people say between the wrong word and the right one.
     private static let takeBacks: [[String]] = [
         ["no"], ["wait"], ["sorry"], ["actually"], ["i", "mean"], ["make", "that"], ["rather"], ["scratch", "that"],

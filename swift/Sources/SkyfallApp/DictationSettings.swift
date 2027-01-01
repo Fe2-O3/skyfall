@@ -13,6 +13,7 @@ struct DictationSection<Cleanup: View>: View {
     @AppStorage(DictationKey.defaultsKey) private var key = DictationKey.off
     @AppStorage(DictationKey.pasteDefaultsKey) private var pasteKey = DictationKey.off
     @AppStorage(DictationHost.tapsKey) private var taps = false
+    @AppStorage(DictationHost.soundsKey) private var sounds = true
 
     private func text(_ name: String) -> String { l10n.string("dictation." + name, table: .settings) }
 
@@ -27,6 +28,10 @@ struct DictationSection<Cleanup: View>: View {
                 Text(text("taps.detail"))
             }
             .disabled(key == .off)
+            Toggle(isOn: $sounds) {
+                Text(text("sounds"))
+                Text(text("sounds.detail"))
+            }
             cleanup
             DictationKeyRow(
                 title: text("paste"), detail: text("paste.detail"), allowsModifier: false, key: $pasteKey, other: key,
@@ -37,6 +42,38 @@ struct DictationSection<Cleanup: View>: View {
         } footer: {
             Text(text("voice"))
         }
+        DictationWordsSection()
+    }
+}
+
+/// Names and words the speech model gets wrong.
+struct DictationWordsSection: View {
+    @Environment(\.l10n) private var l10n
+    @State private var words = DictationWords.saved()
+
+    private func text(_ name: String) -> String { l10n.string("dictation.words." + name, table: .settings) }
+
+    var body: some View {
+        Section {
+            ForEach($words.entries) { $entry in
+                HStack {
+                    TextField(text("heard"), text: $entry.heard, prompt: Text(text("heard")))
+                    Image(systemName: "arrow.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                    TextField(text("write"), text: $entry.write, prompt: Text(text("write")))
+                    Button { words.entries.removeAll { $0.id == entry.id } } label: { Image(systemName: "minus.circle") }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(text("remove"))
+                }
+                .labelsHidden()
+            }
+            Button(text("add")) { words.entries.append(.init()) }
+        } header: {
+            Text(text("title"))
+        } footer: {
+            Text(text("detail"))
+        }
+        .onChange(of: words) { words.save() }
     }
 }
 

@@ -169,24 +169,50 @@ struct DictationCommandTests {
 
     @Test("A pause is when the words no longer change")
     func pause() {
-        func isOver(_ steps: [(String?, Double)]) -> [Bool] {
-            var pause = DictationPause(nowMs: 0)
-            return steps.map { pause.isOver($0.0, nowMs: $0.1) }
+        func steps(_ heard: [(String?, Double)], after words: String = "") -> [DictationPause.Step] {
+            var pause = DictationPause(after: words, nowMs: 0)
+            return heard.map { pause.step($0.0, nowMs: $0.1) }
         }
         // At 9000 only the punctuation changed, so nobody spoke.
-        #expect(isOver([
-            (nil, 7000), ("See you", 7500), ("See you.", 9000), ("See you at two.", 9900), (nil, 12000), (nil, 12500),
-        ]) == [false, false, false, false, false, true])
-        #expect(isOver([(nil, 8000)]) == [true])
+        #expect(steps([
+            (nil, 6000), ("See you", 7500), ("See you.", 9000), ("See you at two.", 9900), (nil, 11000), (nil, 11300), (nil, 12900),
+        ]) == [.talking, .talking, .ending, .talking, .talking, .ending, .over])
+        #expect(steps([(nil, 8000)]) == [.over])
         // All of it was said along with "dictate".
-        var said = DictationPause(after: "Dear Anna, thank you.", nowMs: 0)
-        let isOverSoon = said.isOver(nil, nowMs: 2500)
-        #expect(isOverSoon)
-        #expect(isOver([("Fine, stop dictating.", 0)]) == [true])
+        #expect(steps([(nil, 3000)], after: "Dear Anna, thank you.") == [.over])
+        #expect(steps([("Fine, stop dictating.", 0)]) == [.over])
     }
 
     @Test func wordsSaidWithTheCommandComeFirst() async throws {
         var live = LiveDictation(after: "Dear Anna,")
         #expect(try await live.words(in: [Float](repeating: 0.1, count: DictationAudio.rate)) { _ in "thank you." } == "Dear Anna, thank you.")
     }
+}
+
+struct DictationWordsTests {
+    @Test("Own spellings, whole words only, in any capitals")
+    func fixes() {
+        let words = DictationWords([
+            .init(heard: "angus hardy, Angus  Hardier", write: "Angus Hardier"), .init(heard: "anna", write: "Hanna"),
+            .init(heard: "hanna", write: "Wrong"), .init(write: "GitHub"), .init(heard: "nothing"), .init(heard: "c plus plus", write: "C++"),
+        ])
+        #expect(words.fix("Ask angus hardy and anna's sister. Annabel too.") == "Ask Angus Hardier and Hanna's sister. Annabel too.")
+        #expect(words.fix("github has c plus plus, nothing else.") == "GitHub has C++, nothing else.")
+        #expect(DictationWords().fix("As it was.") == "As it was.")
+        #expect(DictationWords([.init(heard: "\u{5929}\u{7A7A}", write: "Skyfall")]).fix("\u{7528}\u{5929}\u{7A7A}\u{5427}") == "\u{7528}Skyfall\u{5427}")
+    }
+
+    @Test func saved() throws {
+        let name = "skyfall.words.\(UUID())", defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let words = DictationWords([.init(heard: "a", write: "b")])
+        words.save(in: defaults)
+        #expect(DictationWords.saved(in: defaults) == words)
+    }
+
+    @Test("Without the model only the sounds go", arguments: [
+        ("Um, I think, uh, we can go.", "I think we can go."), ("It is, um, late.", "It is late."), ("Her umbrella, hmm.", "Her umbrella"),
+        ("um", "um"), ("Er kommt um acht.", "Er kommt um acht."), ("We meet at, no, actually, on Friday.", "We meet at, no, actually, on Friday."),
+    ])
+    func sounds(said: String, kept: String) { #expect(ModelCleanup.withoutSounds(said) == kept) }
 }

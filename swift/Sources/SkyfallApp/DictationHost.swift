@@ -6,6 +6,7 @@ import SkyfallSession
 @MainActor
 final class DictationHost: NSObject, NSMenuDelegate {
     static let tapsKey = "skyfall.dictationTaps"
+    static let soundsKey = "skyfall.dictationSounds"
 
     let controller = DictationController()
     let menu = NSMenu()
@@ -102,6 +103,7 @@ final class DictationHost: NSObject, NSMenuDelegate {
             return apply(.statusText("\(DictationError.otherApp)"))
         }
         try session.typeDictated(text, into: app)
+        if let notice = session.dictationNotice(controller.way) { apply(.statusText(notice)) }
     }
 
     @objc private func typeLast() {
@@ -120,7 +122,18 @@ final class DictationHost: NSObject, NSMenuDelegate {
 
     // MARK: Bar and menu
 
+    /// Only without a key held down: the hand does not tell then when it begins and ends.
+    private func play(_ sound: String) {
+        guard controller.way != .hold, UserDefaults.standard.object(forKey: Self.soundsKey) as? Bool ?? true else { return }
+        NSSound(named: sound)?.play()
+    }
+
     private func show(_ phase: DictationController.Phase) {
+        switch phase {
+        case .recording: play("Tink")
+        case .writing: play("Pop")
+        case .idle: break
+        }
         if phase == .idle {
             if let usualImage { button()?.image = usualImage }
             usualImage = nil

@@ -132,7 +132,8 @@ for Apple SpeechAnalyzer, and the voice and speed of spoken replies. Voice also 
 section: record a key, hold it and talk, and the bar shows your words; let go and they are typed at your
 cursor, in any app. A tap can start and stop it too. Or say "Hey Skyfall, dictate" and talk: a pause or
 "stop dictating" types it, and Esc types nothing. Skyfall's model can take out ums and repeats first. The
-menu bar keeps the last ten, in memory only, to type or copy again.
+menu bar keeps the last ten, in memory only, to type or copy again. Your words, in the same place, is a
+list of names and words it gets wrong and how to write them.
 Privacy turns the action history off, limits how long it is kept, and clears it.
 It also has the update check: at launch and once a day Skyfall asks GitHub for a
 newer release, and installs it only after a click on Update and Relaunch. It asks Hugging

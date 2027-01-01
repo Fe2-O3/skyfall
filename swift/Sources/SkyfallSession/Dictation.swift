@@ -66,8 +66,10 @@ enum DictationCommand {
 /// Tells that the person is done from the words: they no longer change. The
 /// sound alone does not, a room is never silent.
 struct DictationPause {
-    /// Time to think, and longer before the first word.
-    static let afterWords = 2500.0, beforeWords = 8000.0
+    enum Step { case talking, ending, over }
+
+    /// Time to think, and longer before the first word. The bar says so before the end.
+    static let afterWords = 3000.0, beforeWords = 8000.0, warning = 1700.0
     private var words: String
     private var changedMs: Double
 
@@ -78,13 +80,14 @@ struct DictationPause {
 
     private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
 
-    mutating func isOver(_ heard: String?, nowMs: Double) -> Bool {
+    mutating func step(_ heard: String?, nowMs: Double) -> Step {
         if let heard {
-            if DictationCommand.withoutEnd(heard) != nil { return true }
+            if DictationCommand.withoutEnd(heard) != nil { return .over }
             let letters = Self.letters(heard)
             if letters != words { (words, changedMs) = (letters, nowMs) }
         }
-        return nowMs - changedMs >= (words.isEmpty ? Self.beforeWords : Self.afterWords)
+        let left = (words.isEmpty ? Self.beforeWords : Self.afterWords) - (nowMs - changedMs)
+        return left <= 0 ? .over : left <= Self.warning ? .ending : .talking
     }
 }
 

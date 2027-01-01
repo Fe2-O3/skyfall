@@ -292,6 +292,8 @@ public enum SessionEvent: Sendable {
     case holdingToTalk(Bool)
     /// "Hey Skyfall, dictate", and what was said right after it.
     case dictate(String)
+    /// Silence: soon what was dictated is typed. False when they go on.
+    case dictationEnding(Bool)
     /// A pause: what was dictated is to be typed.
     case dictationPaused
     /// Dictation began, or is over (nil).

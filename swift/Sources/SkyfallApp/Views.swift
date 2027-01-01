@@ -258,13 +258,21 @@ public struct SkyfallBarView: View {
             if snapshot.state == .acting || snapshot.state == .stopping {
                 SpinnerView()
             }
-            Text(statusWords)
-                .font(.callout)
-                .foregroundStyle(snapshot.statusIsError ? Color.red : .primary)
-                // Errors can contain recovery instructions. Keep them readable
-                // even when the microphone disables hit testing and tooltips.
-                .lineLimit(snapshot.statusIsError ? nil : 3)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(statusWords)
+                    .font(.callout)
+                    .foregroundStyle(snapshot.statusIsError ? Color.red : .primary)
+                    // Errors can contain recovery instructions. Keep them readable
+                    // even when the microphone disables hit testing and tooltips.
+                    .lineLimit(snapshot.statusIsError ? nil : 3)
+                    .fixedSize(horizontal: false, vertical: true)
+                // Under the words: what ends the dictation.
+                if snapshot.dictating?.isEmpty == false {
+                    Text(dictationHint(l10n: l10n))
+                        .font(.caption)
+                        .foregroundStyle(snapshot.dictationEnding ? Color.orange : .secondary)
+                }
+            }
         }
         .accessibilityElement()
         .accessibilityLabel(statusWords)
@@ -273,11 +281,16 @@ public struct SkyfallBarView: View {
 
     private func statusWords(l10n: L10n) -> String {
         if let words = snapshot.dictating {
-            return words.isEmpty ? l10n.string("dictation.recording." + snapshot.dictationWay.rawValue, table: .session) : Self.end(of: words)
+            return words.isEmpty ? dictationHint(l10n: l10n) : Self.end(of: words)
         }
         if let text = SessionDisplay(l10n).status(snapshot) { return text }
         let key = shownState == .listening && snapshot.awaitsPhrase ? "bar.wake" : "state." + shownState.rawValue
         return l10n.string(key, table: .session)
+    }
+
+    private func dictationHint(l10n: L10n) -> String {
+        let key = snapshot.dictationEnding ? "ending" : snapshot.dictationWay.rawValue
+        return l10n.string("dictation.recording." + key, table: .session)
     }
 
     private var shownState: SessionState {

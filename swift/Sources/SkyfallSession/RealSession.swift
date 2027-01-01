@@ -569,6 +569,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     /// talking while it is being understood loses no word.
     private var lastSound: [Float] = []
     private var dictateSaidMs: Double?
+    /// The model for tidying is not there.
+    private var lacksCleanup = false
     private var micEnabled: Bool
     private var micStarting = false
     private var request: ActiveRequest?
@@ -1450,11 +1452,15 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         // The key may be on its way to a shortcut: no model is loaded for that.
         if way == .hold { try? await Task.sleep(for: .milliseconds(300)) }
         guard !Task.isCancelled, await loadVoice(), let voice = withLock({ voiceSession }) else { return }
+        // Now, not when the person is done and waits for the words.
+        if voiceSettings.cleansDictation { warmModel() }
         // What the listener still has of "dictate" must not become a request.
         if way != .hold { await voice.reset() }
         var live = LiveDictation(after: before)
         var pause = DictationPause(after: before, nowMs: uptimeMs())
-        if !before.isEmpty, !saysPassword(before) { send(.dictated(before)) }
+        var isEnding = false
+        let spellings = DictationWords.saved()
+        if !before.isEmpty, !saysPassword(before) { send(.dictated(spellings.fix(before))) }
         while true {
             try? await Task.sleep(for: .milliseconds(300))
             let start = live.start
@@ -1463,8 +1469,14 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             let words = try? await live.words(in: samples, transcribe: { try await voice.transcribe($0) })
             guard !Task.isCancelled else { return }
             // Nobody else may read a password.
-            if let words, !saysPassword(words) { send(.dictated(words)) }
-            if way == .voice, pause.isOver(words, nowMs: uptimeMs()) { return send(.dictationPaused) }
+            if let words, !saysPassword(words) { send(.dictated(spellings.fix(words))) }
+            guard way == .voice else { continue }
+            let step = pause.step(words, nowMs: uptimeMs())
+            if step == .over { return send(.dictationPaused) }
+            if isEnding != (step == .ending) {
+                isEnding.toggle()
+                send(.dictationEnding(isEnding))
+            }
         }
     }
 
@@ -1507,13 +1519,25 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     }
 
     private func tidied(_ words: String) async -> String {
+        withLock { lacksCleanup = false }
         // A password is typed as it was said, and no other app gets it.
-        guard voiceSettings.cleansDictation, !words.isEmpty, !saysPassword(words)
-        else { return words }
-        let text = await ModelCleanup { [self] in try await generated($0, maxTokens: $1) }.tidy(words)
-        if let text { return text }
-        send(.statusText("Typed without cleanup. Skyfall\u{2019}s model had no usable answer."))
-        return words
+        guard !words.isEmpty, !saysPassword(words) else { return words }
+        return DictationWords.saved().fix(await cleaned(words))
+    }
+
+    private func cleaned(_ words: String) async -> String {
+        guard voiceSettings.cleansDictation else { return words }
+        if let text = await ModelCleanup(ask: { [self] in try await generated($0, maxTokens: $1) }).tidy(words) { return text }
+        // Too slow, or it did more than tidy: the person's own words are right. A
+        // model that did not load is worth telling.
+        withLock { lacksCleanup = modelOverride == nil && warmedModel == nil && !warmingModel }
+        return ModelCleanup.withoutSounds(words)
+    }
+
+    /// What to say when the words were typed, if anything.
+    public func dictationNotice(_ way: DictationWay) -> String? {
+        if withLock({ lacksCleanup }) { return "Typed without cleanup. Skyfall\u{2019}s language model isn\u{2019}t ready." }
+        return way == .voice ? "Typed. A pause ends dictation." : nil
     }
 
     /// Free text from the model in use.

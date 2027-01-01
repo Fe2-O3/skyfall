@@ -517,3 +517,11 @@
 "dictation.record.press" = "Naciśnij klawisz…";
 "dictation.record.refused" = "Użyj samego klawisza modyfikującego, klawisza F albo klawisza z dwoma modyfikatorami.";
 "dictation.record.taken" = "Ten skrót jest już zajęty. Spróbuj innego.";
+"dictation.sounds" = "Dźwięki";
+"dictation.sounds.detail" = "Jeden na początku i jeden na końcu, gdy nie przytrzymujesz klawisza.";
+"dictation.words.title" = "Twoje słowa";
+"dictation.words.detail" = "Dla nazw i słów, które są źle rozpoznawane. Kilka wersji wpisz w jednym polu, po przecinku.";
+"dictation.words.heard" = "Słyszy";
+"dictation.words.write" = "Napisz";
+"dictation.words.add" = "Dodaj słowo";
+"dictation.words.remove" = "Usuń";

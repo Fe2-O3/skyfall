@@ -517,3 +517,11 @@
 "dictation.record.press" = "Press a key…";
 "dictation.record.refused" = "Use one modifier key alone, an F key, or a key with two modifiers.";
 "dictation.record.taken" = "Another shortcut already uses that. Try another one.";
+"dictation.sounds" = "Sounds";
+"dictation.sounds.detail" = "One when it starts and one when it ends, when you don’t hold the key.";
+"dictation.words.title" = "Your words";
+"dictation.words.detail" = "For names and words it gets wrong. Put several spellings it hears in one box, with commas.";
+"dictation.words.heard" = "It hears";
+"dictation.words.write" = "Write this";
+"dictation.words.add" = "Add a Word";
+"dictation.words.remove" = "Remove";
