@@ -494,7 +494,7 @@
 "shortcuts.unavailable" = "Skyfall 无法使用输入请求的快捷键";
 /* Dictation */
 "dictation.title" = "听写";
-"dictation.key" = "按住听写";
+"dictation.key" = "听写按键";
 "dictation.key.apple" = "Apple 语音模型不支持。请在下方选择其他模型。";
 "dictation.key.detail" = "按住按键，说话，然后松开。文字会输入到光标所在的位置，适用于任何 App。";
 "dictation.cleanup" = "整理听写内容";
@@ -504,3 +504,16 @@
 "dictation.key.rightCommand" = "右 ⌘ Command";
 "dictation.key.function" = "Fn";
 "dictation.key.leftControl" = "左 ⌃ Control";
+"dictation.key.leftOption" = "左 ⌥ Option";
+"dictation.key.leftCommand" = "左 ⌘ Command";
+"dictation.key.rightControl" = "右 ⌃ Control";
+"dictation.key.leftShift" = "左 ⇧ Shift";
+"dictation.key.rightShift" = "右 ⇧ Shift";
+"dictation.taps" = "按一下开始，再按一下结束";
+"dictation.taps.detail" = "按一下按键，说话，再按一下。按住的方式仍然可用。";
+"dictation.paste" = "再次输入上次听写";
+"dictation.paste.detail" = "最近十条也会保留在菜单栏中，直到退出 Skyfall。";
+"dictation.voice" = "你也可以说“Hey Skyfall, dictate”，然后开始说话。停顿一下即可输入。";
+"dictation.record.press" = "请按键…";
+"dictation.record.refused" = "请使用单个修饰键、F 键，或两个修饰键加一个按键。";
+"dictation.record.taken" = "该快捷键已被占用。请换一个。";

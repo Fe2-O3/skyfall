@@ -129,8 +129,10 @@ a list of apps Skyfall never opens, clicks or types in, whatever the policy; it 
 still read them. Voice picks when Skyfall listens (always, after "Hey Skyfall", or
 while ⌥Space is held), the microphone (with its level), whether to ignore sound from this Mac, the language
 for Apple SpeechAnalyzer, and the voice and speed of spoken replies. Voice also has a Dictation
-section: hold a key and talk, and the bar shows your words; let go and they are typed at your cursor,
-in any app. It is off until you pick a key. Skyfall's model can take out ums and repeats first.
+section: record a key, hold it and talk, and the bar shows your words; let go and they are typed at your
+cursor, in any app. A tap can start and stop it too. Or say "Hey Skyfall, dictate" and talk: a pause or
+"stop dictating" types it, and Esc types nothing. Skyfall's model can take out ums and repeats first. The
+menu bar keeps the last ten, in memory only, to type or copy again.
 Privacy turns the action history off, limits how long it is kept, and clears it.
 It also has the update check: at launch and once a day Skyfall asks GitHub for a
 newer release, and installs it only after a click on Update and Relaunch. It asks Hugging

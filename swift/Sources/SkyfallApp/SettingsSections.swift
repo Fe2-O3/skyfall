@@ -31,33 +31,14 @@ private struct Footnote: View {
 
 // MARK: - Dictation
 
-struct DictationSection: View {
+struct DictationCleanupRow: View {
     @Environment(\.l10n) private var l10n
-    let voiceEngine: VoiceEngineKind
-    @Binding var dictationKey: DictationKey
-    @Binding var cleansDictation: Bool
-
-    private var keyDetail: String {
-        if voiceEngine == .appleSpeechAnalyzer {
-            return l10n.string("dictation.key.apple", table: .settings)
-        }
-        return l10n.string("dictation.key.detail", table: .settings)
-    }
+    @AppStorage(VoiceSettings.dictationCleanupKey) private var cleans = true
 
     var body: some View {
-        Section(l10n.string("dictation.title", table: .settings)) {
-            Picker(selection: $dictationKey) {
-                ForEach(DictationKey.allCases, id: \.self) { key in
-                    Text(key.title(l10n: l10n)).tag(key)
-                }
-            } label: {
-                Text(l10n.string("dictation.key", table: .settings))
-                Text(keyDetail)
-            }
-            Toggle(isOn: $cleansDictation) {
-                Text(l10n.string("dictation.cleanup", table: .settings))
-                Text(l10n.string("dictation.cleanup.detail", table: .settings))
-            }
+        Toggle(isOn: $cleans) {
+            Text(l10n.string("dictation.cleanup", table: .settings))
+            Text(l10n.string("dictation.cleanup.detail", table: .settings))
         }
     }
 }

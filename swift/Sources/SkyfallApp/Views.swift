@@ -139,7 +139,8 @@ public struct SkyfallBarView: View {
         AppIconView(
             actsEverywhere: snapshot.policy.actsEverywhere,
             level: snapshot.inputLevel,
-            muted: !snapshot.micEnabled,
+            // Dictation listens also when the microphone is off for requests.
+            muted: !snapshot.micEnabled && snapshot.dictating == nil,
             working: snapshot.state == .acting || snapshot.state == .stopping,
             folded: folded,
             awaitsPhrase: snapshot.awaitsPhrase,
@@ -272,7 +273,7 @@ public struct SkyfallBarView: View {
 
     private func statusWords(l10n: L10n) -> String {
         if let words = snapshot.dictating {
-            return words.isEmpty ? l10n.string("dictation.recording", table: .session) : Self.end(of: words)
+            return words.isEmpty ? l10n.string("dictation.recording." + snapshot.dictationWay.rawValue, table: .session) : Self.end(of: words)
         }
         if let text = SessionDisplay(l10n).status(snapshot) { return text }
         let key = shownState == .listening && snapshot.awaitsPhrase ? "bar.wake" : "state." + shownState.rawValue

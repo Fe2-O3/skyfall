@@ -494,7 +494,7 @@
 "shortcuts.unavailable" = "Skyfall: the shortcut for typing a request is not available";
 /* Dictation */
 "dictation.title" = "Dictation";
-"dictation.key" = "Hold to dictate";
+"dictation.key" = "Dictation key";
 "dictation.key.apple" = "Not with Apple's speech model. Choose another one below.";
 "dictation.key.detail" = "Hold the key, talk, let go. The words are typed where your cursor is, in any app.";
 "dictation.cleanup" = "Clean up dictation";
@@ -504,3 +504,16 @@
 "dictation.key.rightCommand" = "Right ⌘ Command";
 "dictation.key.function" = "Fn";
 "dictation.key.leftControl" = "Left ⌃ Control";
+"dictation.key.leftOption" = "Left ⌥ Option";
+"dictation.key.leftCommand" = "Left ⌘ Command";
+"dictation.key.rightControl" = "Right ⌃ Control";
+"dictation.key.leftShift" = "Left ⇧ Shift";
+"dictation.key.rightShift" = "Right ⇧ Shift";
+"dictation.taps" = "Tap to start and stop";
+"dictation.taps.detail" = "Tap the key once, talk, and tap it again. Holding it still works.";
+"dictation.paste" = "Type last dictation again";
+"dictation.paste.detail" = "Your last ten are in the menu bar too, until Skyfall quits.";
+"dictation.voice" = "You can also say “Hey Skyfall, dictate”, then talk. A pause types it.";
+"dictation.record.press" = "Press a key…";
+"dictation.record.refused" = "Use one modifier key alone, an F key, or a key with two modifiers.";
+"dictation.record.taken" = "Another shortcut already uses that. Try another one.";

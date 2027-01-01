@@ -494,7 +494,7 @@
 "shortcuts.unavailable" = "Skyfall: 요청 입력 단축키를 사용할 수 없습니다";
 /* Dictation */
 "dictation.title" = "받아쓰기";
-"dictation.key" = "누르고 말해 받아쓰기";
+"dictation.key" = "받아쓰기 키";
 "dictation.key.apple" = "Apple 음성 모델에서는 사용할 수 없습니다. 아래에서 다른 모델을 선택하세요.";
 "dictation.key.detail" = "키를 누르고 말한 뒤 손을 떼면 커서가 있는 곳에 단어가 입력됩니다. 어떤 앱에서나 됩니다.";
 "dictation.cleanup" = "받아쓴 글 다듬기";
@@ -504,3 +504,16 @@
 "dictation.key.rightCommand" = "오른쪽 ⌘ Command";
 "dictation.key.function" = "Fn";
 "dictation.key.leftControl" = "왼쪽 ⌃ Control";
+"dictation.key.leftOption" = "왼쪽 ⌥ Option";
+"dictation.key.leftCommand" = "왼쪽 ⌘ Command";
+"dictation.key.rightControl" = "오른쪽 ⌃ Control";
+"dictation.key.leftShift" = "왼쪽 ⇧ Shift";
+"dictation.key.rightShift" = "오른쪽 ⇧ Shift";
+"dictation.taps" = "한 번 눌러 시작하고 멈추기";
+"dictation.taps.detail" = "키를 한 번 누르고 말한 뒤 다시 누르세요. 누르고 있는 방식도 그대로 됩니다.";
+"dictation.paste" = "마지막 받아쓰기 다시 입력";
+"dictation.paste.detail" = "최근 열 개는 Skyfall을 종료할 때까지 메뉴 막대에도 있습니다.";
+"dictation.voice" = "“Hey Skyfall, dictate”라고 말한 뒤 이어서 말해도 됩니다. 잠시 멈추면 입력됩니다.";
+"dictation.record.press" = "키를 누르세요…";
+"dictation.record.refused" = "보조 키 하나, F 키, 또는 보조 키 두 개와 다른 키를 함께 사용하세요.";
+"dictation.record.taken" = "다른 단축키가 이미 사용 중입니다. 다른 키를 눌러 보세요.";

@@ -494,7 +494,7 @@
 "shortcuts.unavailable" = "Skyfall: skrót do wpisywania poleceń jest niedostępny";
 /* Dictation */
 "dictation.title" = "Dyktowanie";
-"dictation.key" = "Przytrzymaj, aby dyktować";
+"dictation.key" = "Klawisz dyktowania";
 "dictation.key.apple" = "Nie działa z modelem mowy Apple. Wybierz inny poniżej.";
 "dictation.key.detail" = "Przytrzymaj klawisz, mów, puść. Słowa zostaną wpisane tam, gdzie jest kursor, w dowolnej aplikacji.";
 "dictation.cleanup" = "Poprawiaj dyktowany tekst";
@@ -504,3 +504,16 @@
 "dictation.key.rightCommand" = "Prawy ⌘ Command";
 "dictation.key.function" = "Fn";
 "dictation.key.leftControl" = "Lewy ⌃ Control";
+"dictation.key.leftOption" = "Lewy ⌥ Option";
+"dictation.key.leftCommand" = "Lewy ⌘ Command";
+"dictation.key.rightControl" = "Prawy ⌃ Control";
+"dictation.key.leftShift" = "Lewy ⇧ Shift";
+"dictation.key.rightShift" = "Prawy ⇧ Shift";
+"dictation.taps" = "Naciśnij, aby zacząć i skończyć";
+"dictation.taps.detail" = "Naciśnij klawisz raz, mów i naciśnij ponownie. Przytrzymywanie nadal działa.";
+"dictation.paste" = "Wpisz ponownie ostatnie dyktowanie";
+"dictation.paste.detail" = "Dziesięć ostatnich jest też na pasku menu, do zamknięcia Skyfall.";
+"dictation.voice" = "Możesz też powiedzieć „Hey Skyfall, dictate”, a potem mówić. Pauza wpisuje tekst.";
+"dictation.record.press" = "Naciśnij klawisz…";
+"dictation.record.refused" = "Użyj samego klawisza modyfikującego, klawisza F albo klawisza z dwoma modyfikatorami.";
+"dictation.record.taken" = "Ten skrót jest już zajęty. Spróbuj innego.";

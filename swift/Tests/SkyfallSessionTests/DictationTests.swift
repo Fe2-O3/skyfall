@@ -137,12 +137,56 @@ struct LiveDictationTests {
         var snapshot = SessionSnapshot()
         snapshot.apply(.dictated("late"))
         #expect(snapshot.dictating == nil && !snapshot.isAttending(wakes: false))
-        snapshot.apply(.dictating(""))
+        snapshot.apply(.dictating(.tap))
         // Also with the microphone off, and however long it takes.
         #expect(snapshot.isAttending(wakes: true, now: Date().addingTimeInterval(60)))
         snapshot.apply(.dictated("hello there"))
         #expect(snapshot.dictating == "hello there")
         snapshot.apply(.dictating(nil))
         #expect(!snapshot.isAttending(wakes: false))
+    }
+}
+
+struct DictationCommandTests {
+    @Test("What starts a dictation, and the words after it", arguments: [
+        ("Dictate.", ""), ("Hey Skyfall, dictate.", ""), ("Skyfall dictate", ""), ("Please start dictating", ""), ("Start dictation.", ""),
+        ("Take a dictation", ""), ("Dictation.", ""), ("Hey Skyfall, dictate, Dear Anna, thank you.", "Dear Anna, thank you."),
+        ("dictate hello there", "Hello there"),
+    ])
+    func starts(text: String, words: String) { #expect(DictationCommand.words(in: text) == words) }
+
+    @Test("Other requests stay requests", arguments: [
+        "Open the dictation settings", "Dictation settings", "Stop dictating", "Dictator movie", "Open Safari", "Hey Skyfall", "",
+    ])
+    func others(text: String) { #expect(DictationCommand.words(in: text) == nil) }
+
+    @Test func endsWhenTold() {
+        #expect(DictationCommand.withoutEnd("See you at two. Stop dictating.") == "See you at two")
+        #expect(DictationCommand.withoutEnd("Stop dictation") == "")
+        #expect(DictationCommand.withoutEnd("See you at two. Hey Skyfall, stop dictating.") == "See you at two")
+        #expect(DictationCommand.withoutEnd("I had to stop dictating because it rained") == nil)
+    }
+
+    @Test("A pause is when the words no longer change")
+    func pause() {
+        func isOver(_ steps: [(String?, Double)]) -> [Bool] {
+            var pause = DictationPause(nowMs: 0)
+            return steps.map { pause.isOver($0.0, nowMs: $0.1) }
+        }
+        // At 9000 only the punctuation changed, so nobody spoke.
+        #expect(isOver([
+            (nil, 7000), ("See you", 7500), ("See you.", 9000), ("See you at two.", 9900), (nil, 12000), (nil, 12500),
+        ]) == [false, false, false, false, false, true])
+        #expect(isOver([(nil, 8000)]) == [true])
+        // All of it was said along with "dictate".
+        var said = DictationPause(after: "Dear Anna, thank you.", nowMs: 0)
+        let isOverSoon = said.isOver(nil, nowMs: 2500)
+        #expect(isOverSoon)
+        #expect(isOver([("Fine, stop dictating.", 0)]) == [true])
+    }
+
+    @Test func wordsSaidWithTheCommandComeFirst() async throws {
+        var live = LiveDictation(after: "Dear Anna,")
+        #expect(try await live.words(in: [Float](repeating: 0.1, count: DictationAudio.rate)) { _ in "thank you." } == "Dear Anna, thank you.")
     }
 }

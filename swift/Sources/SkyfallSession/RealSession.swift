@@ -562,6 +562,13 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private var dictationMic: MicSource?
     /// Shows the words while the key is down.
     private var liveDictation: Task<Void, Never>?
+    private var dictationWay = DictationWay.hold
+    /// Said along with "dictate".
+    private var dictatedBefore = ""
+    /// The last seconds of sound, and when "dictate" was over: who goes on
+    /// talking while it is being understood loses no word.
+    private var lastSound: [Float] = []
+    private var dictateSaidMs: Double?
     private var micEnabled: Bool
     private var micStarting = false
     private var request: ActiveRequest?
@@ -869,6 +876,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private func addressed(_ text: String) -> String? {
         guard voiceSettings.activation == .wakePhrase else { return text }
         if let rest = afterWakePhrase(text, nameAlone: voiceSettings.wakesOnNameAlone) { return rest }
+        // "Skyfall, dictate" is clear enough without a "hey".
+        if let rest = afterWakePhrase(text, nameAlone: true), DictationCommand.words(in: rest) != nil { return rest }
         let now = uptimeMs()
         let (awake, joining, active, asked, choosing) = withLock {
             // It counts when they began: a long request may outlast the time.
@@ -1414,41 +1423,54 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
 
     // MARK: Dictation
 
-    /// The key went down: from now on what is said is dictated.
-    public func beginDictation(in app: NSRunningApplication?) throws {
+    /// From now on what is said is dictated, after `words`.
+    public func beginDictation(in app: NSRunningApplication?, way: DictationWay = .hold, after words: String = "") throws {
         try refuseBlocked(app)
         guard voiceEngineKind != .appleSpeechAnalyzer else { throw DictationError.appleSpeech }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else { throw DictationError.noMicrophone }
         let (busy, listens) = withLock { () -> (Bool, Bool) in
             guard request == nil else { return (true, false) }
-            dictated = []
+            let missed = dictateSaidMs.map { Int((uptimeMs() - $0) * Double(DictationAudio.rate) / 1000) } ?? 0
+            (dictated, dictationWay, dictatedBefore) = (Array(lastSound.suffix(way == .voice ? max(missed, 0) : 0)), way, words)
+            dictateSaidMs = nil
             return (false, mic != nil || micStarting)
         }
         if busy { throw DictationError.busy }
         if !listens { startDictationMic() }
         let live = Task { [weak self] in
             guard let self else { return }
-            await showDictated()
+            await showDictated(way: way, after: words)
         }
         withLock { liveDictation = live }
     }
 
-    /// Writes down what was said so far, again and again, until the key is up.
-    private func showDictated() async {
+    /// Writes down what was said so far, again and again, until the end. With
+    /// `.voice` it also finds that end.
+    private func showDictated(way: DictationWay, after before: String) async {
         // The key may be on its way to a shortcut: no model is loaded for that.
-        try? await Task.sleep(for: .milliseconds(300))
+        if way == .hold { try? await Task.sleep(for: .milliseconds(300)) }
         guard !Task.isCancelled, await loadVoice(), let voice = withLock({ voiceSession }) else { return }
-        var live = LiveDictation()
+        // What the listener still has of "dictate" must not become a request.
+        if way != .hold { await voice.reset() }
+        var live = LiveDictation(after: before)
+        var pause = DictationPause(after: before, nowMs: uptimeMs())
+        if !before.isEmpty, !saysPassword(before) { send(.dictated(before)) }
         while true {
             try? await Task.sleep(for: .milliseconds(300))
             let start = live.start
             guard !Task.isCancelled, let samples = withLock({ dictated.map { Array($0.dropFirst(start)) } }) else { return }
-            // An error is told when the key is up: then the words are really missing.
-            guard let words = try? await live.words(in: samples, transcribe: { try await voice.transcribe($0) }) else { continue }
+            // An error is told at the end: then the words are really missing.
+            let words = try? await live.words(in: samples, transcribe: { try await voice.transcribe($0) })
+            guard !Task.isCancelled else { return }
             // Nobody else may read a password.
-            guard !Task.isCancelled, redactIfSecureSpeech(words, spoken: true) == words else { return }
-            send(.dictated(words))
+            if let words, !saysPassword(words) { send(.dictated(words)) }
+            if way == .voice, pause.isOver(words, nowMs: uptimeMs()) { return send(.dictationPaused) }
         }
+    }
+
+    /// A password field has the keyboard, or it sounds like one.
+    public func saysPassword(_ words: String) -> Bool {
+        SkyfallCore.redactIfSecureSpeech(words, spoken: true) != words
     }
 
     private func startDictationMic() {
@@ -1475,17 +1497,18 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         let samples = takeDictated()
         // A speech server may take one recording at a time.
         await live?.value
-        guard DictationAudio.hasSound(samples) else { return "" }
+        let (way, before) = withLock { (dictationWay, dictatedBefore) }
+        guard DictationAudio.hasSound(samples) else { return await tidied(before) }
         guard await loadVoice(), let voice = withLock({ voiceSession }) else { throw DictationError.noSpeechModel }
-        var heard: [String] = []
+        var heard = [before]
         for piece in DictationAudio.pieces(samples) { heard.append(try await voice.transcribe(piece)) }
-        return await tidied(heard.filter { !$0.isEmpty }.joined(separator: " "))
+        let words = heard.filter { !$0.isEmpty }.joined(separator: " ")
+        return await tidied(way == .voice ? DictationCommand.withoutEnd(words) ?? words : words)
     }
 
     private func tidied(_ words: String) async -> String {
         // A password is typed as it was said, and no other app gets it.
-        guard voiceSettings.cleansDictation, !words.isEmpty,
-            redactIfSecureSpeech(words, spoken: true) == words
+        guard voiceSettings.cleansDictation, !words.isEmpty, !saysPassword(words)
         else { return words }
         let text = await ModelCleanup { [self] in try await generated($0, maxTokens: $1) }.tidy(words)
         if let text { return text }
@@ -1560,6 +1583,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             }
             guard voiceFeeder != nil else { return nil }
             if holdBlocked { return nil }
+            lastSound += sound.voice
+            if lastSound.count > 6 * DictationAudio.rate { lastSound.removeFirst(3 * DictationAudio.rate) }
             if timeline == nil {
                 timeline = UtteranceTimeline(sampleOrigin: audioSamplesProcessed)
             }
@@ -1619,7 +1644,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             !RequestGate.isFiller(text)
         else { return }
 
-        if speculativeDecide { startSpeculativeDecision(text: text) }
+        if speculativeDecide, DictationCommand.words(in: text) == nil { startSpeculativeDecision(text: text) }
         if earlyEndpoint { closeEndpointEarly() }
     }
 
@@ -1892,6 +1917,15 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
                 sealTimelineLocked(reason: "no-wake-phrase")
                 (lastPartialText, samePartialCount, earlyEndpointTriggered) = (nil, 0, false)
             }
+            return
+        }
+        if let words = DictationCommand.words(in: forUs), withLock({ request == nil }) {
+            withLock {
+                dictateSaidMs = started
+                sealTimelineLocked(reason: "dictation")
+                (lastPartialText, samePartialCount, earlyEndpointTriggered) = (nil, 0, false)
+            }
+            send(.dictate(words))
             return
         }
         if forUs.isEmpty {

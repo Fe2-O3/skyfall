@@ -128,8 +128,7 @@ public struct VoiceSettings {
 
     /// Tidy dictated words with the app's model before typing them.
     public var cleansDictation: Bool {
-        get { defaults.object(forKey: Self.dictationCleanupKey) as? Bool ?? true }
-        nonmutating set { defaults.set(newValue, forKey: Self.dictationCleanupKey) }
+        defaults.object(forKey: Self.dictationCleanupKey) as? Bool ?? true
     }
 
     /// The UID of the microphone to use; nil follows the Sound settings.

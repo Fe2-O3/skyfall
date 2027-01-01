@@ -15,6 +15,7 @@ public enum DictationError: Error, Equatable, CustomStringConvertible {
     case appleSpeech
     case blocked(String)
     case noWords
+    case nothingYet
     /// The words are on the clipboard.
     case otherApp
 
@@ -26,8 +27,64 @@ public enum DictationError: Error, Equatable, CustomStringConvertible {
         case .appleSpeech: "Dictation doesn\u{2019}t work with Apple\u{2019}s speech model. Choose another one in Settings › Models."
         case .blocked(let app): "Skyfall is set to never act in \(app). You can change that in Settings › Actions."
         case .noWords: "I didn\u{2019}t hear any words."
+        case .nothingYet: "There is no dictation to type yet."
         case .otherApp: "Another app came to the front. Your words are copied: press \u{2318}V."
         }
+    }
+}
+
+/// How the person began, which is also how it ends.
+public enum DictationWay: String, Sendable {
+    /// While the key is down.
+    case hold
+    /// Until the key is tapped again.
+    case tap
+    /// Without a key, until a pause.
+    case voice
+}
+
+/// "Hey Skyfall, dictate", and "stop dictating" at the end.
+enum DictationCommand {
+    /// What was said after the command, "" when nothing was; nil when `text` is something else.
+    static func words(in text: String) -> String? {
+        let said = afterWakePhrase(text, nameAlone: true) ?? text
+        let command = #/^\W*(?:please\s+)?(?:dictate|(?:start|begin|take)\s+(?:a\s+)?dictat(?:ion|ing)|dictation(?=\W*$))(?!\w)\W*/#
+            .ignoresCase()
+        guard let match = said.prefixMatch(of: command) else { return nil }
+        let words = said[match.range.upperBound...]
+        return words.prefix(1).uppercased() + words.dropFirst()
+    }
+
+    /// `text` without "stop dictating" at its end; nil when it does not end so.
+    static func withoutEnd(_ text: String) -> String? {
+        let end = #/(?:^|\W+)(?:(?:hey\W+)?sky\s?fall\W+)?(?:stop|end|finish)\s+(?:the\s+)?dictat(?:ion|ing)\W*$/#.ignoresCase()
+        guard let match = text.firstMatch(of: end) else { return nil }
+        return String(text[..<match.range.lowerBound])
+    }
+}
+
+/// Tells that the person is done from the words: they no longer change. The
+/// sound alone does not, a room is never silent.
+struct DictationPause {
+    /// Time to think, and longer before the first word.
+    static let afterWords = 2500.0, beforeWords = 8000.0
+    private var words: String
+    private var changedMs: Double
+
+    init(after words: String = "", nowMs: Double) {
+        self.words = Self.letters(words)
+        changedMs = nowMs
+    }
+
+    private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+
+    mutating func isOver(_ heard: String?, nowMs: Double) -> Bool {
+        if let heard {
+            if DictationCommand.withoutEnd(heard) != nil { return true }
+            let letters = Self.letters(heard)
+            if letters != words { (words, changedMs) = (letters, nowMs) }
+        }
+        return nowMs - changedMs >= (words.isEmpty ? Self.beforeWords : Self.afterWords)
     }
 }
 
@@ -71,11 +128,15 @@ enum DictationAudio {
 struct LiveDictation {
     /// Where the sound begins that still has to be written down again.
     private(set) var start = 0
-    private var settled: [String] = []
+    private var settled: [String]
     private var last = 0
     private let longest: Int
 
-    init(longest: Int = 12 * DictationAudio.rate) { self.longest = longest }
+    /// `words` were said before the recording.
+    init(after words: String = "", longest: Int = 12 * DictationAudio.rate) {
+        settled = [words]
+        self.longest = longest
+    }
 
     /// `samples` are those from `start` on. Nil when there is nothing new to show.
     mutating func words(in samples: [Float], transcribe: ([Float]) async throws -> String) async throws -> String? {

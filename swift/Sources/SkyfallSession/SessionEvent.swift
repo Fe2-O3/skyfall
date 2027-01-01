@@ -290,8 +290,12 @@ public enum SessionEvent: Sendable {
     case voiceFailed(String)
     /// The talk key went down, or up again.
     case holdingToTalk(Bool)
-    /// Dictation began ("") or is over (nil).
-    case dictating(String?)
+    /// "Hey Skyfall, dictate", and what was said right after it.
+    case dictate(String)
+    /// A pause: what was dictated is to be typed.
+    case dictationPaused
+    /// Dictation began, or is over (nil).
+    case dictating(DictationWay?)
     /// The words dictated so far.
     case dictated(String)
     /// What Skyfall does with an action it found (at start and on change).
