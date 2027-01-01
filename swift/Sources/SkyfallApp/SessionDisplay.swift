@@ -60,6 +60,7 @@ struct SessionDisplay {
         "dictation.noCleanup", "dictation.error.busy", "dictation.error.noMicrophone",
         "dictation.error.noSpeechModel", "dictation.error.appleSpeech", "dictation.error.blocked",
         "dictation.noWords", "dictation.typed", "dictation.nothingYet", "dictation.otherApp",
+        "dictation.passwordField", "status.micFailed",
     ])
     private static let errors = Phrases([
         "status.refused", "status.capture", "status.micFailed", "status.voiceUnavailable",

@@ -17,9 +17,14 @@ final class DictationHost: NSObject, NSMenuDelegate {
     private var watcher = DictationKeyWatcher(.off)
     private var hotKey: GlobalHotKey?
     private var pasteHotKey: GlobalHotKey?
-    private var recent = RecentDictations()
+    private(set) var recent = RecentDictations()
     /// The app in front when the person was done: the words are for that one.
     private var app: NSRunningApplication?
+    /// The one that has the microphone. The app may have another by the time it ends.
+    private(set) var dictating: RealSession?
+    // Tests must not depend on the screen or touch the clipboard.
+    var frontmost: () -> NSRunningApplication? = { NSWorkspace.shared.frontmostApplication }
+    var copy: @MainActor (String) -> Void = DictationHost.copyToClipboard
     private var usualImage: NSImage?
 
     init(
@@ -34,14 +39,18 @@ final class DictationHost: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
         menu.delegate = self
         controller.allowsTap = { UserDefaults.standard.bool(forKey: Self.tapsKey) }
-        controller.begin = { way, words in
-            guard let session = session() else { throw DictationError.busy }
-            try session.beginDictation(in: NSWorkspace.shared.frontmostApplication, way: way, after: words)
+        controller.begin = { [weak self] way, words in
+            guard let self, let session = session() else { throw DictationError.busy }
+            try session.beginDictation(in: frontmost(), way: way, after: words)
+            dictating = session
         }
-        controller.cancel = { session()?.cancelDictation() }
+        controller.cancel = { [weak self] in self?.dictating?.cancelDictation() }
         controller.end = { [weak self] in
-            self?.app = NSWorkspace.shared.frontmostApplication
-            let text = try await session()?.endDictation() ?? ""
+            try Task.checkCancellation()
+            guard let self, let dictating else { return DictatedText(words: "") }
+            app = frontmost()
+            dictating.notePasswordField(of: app)
+            let text = try await dictating.endDictation()
             await Self.untilModifiersAreUp()
             return text
         }
@@ -58,7 +67,7 @@ final class DictationHost: NSObject, NSMenuDelegate {
     func updateKeys(recording: Bool = false) {
         let key = recording ? .off : DictationKey.saved()
         if key != watcher.key {
-            controller.giveUp()
+            controller.giveUpRecording()
             watcher = DictationKeyWatcher(key)
         }
         // The old ones go first, or the new ones may be refused.
@@ -77,9 +86,13 @@ final class DictationHost: NSObject, NSMenuDelegate {
         controller.note(edge)
     }
 
+    func handleClick() {
+        if let edge = watcher.noteClick() { controller.note(edge) }
+    }
+
     /// With ⌃⌥ still down the text would be a row of shortcuts.
     private static func untilModifiersAreUp() async {
-        for _ in 0..<50 where !NSEvent.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]) {
+        for _ in 0..<50 where !Task.isCancelled && !NSEvent.modifierFlags.isDisjoint(with: [.command, .control, .option, .shift]) {
             try? await Task.sleep(for: .milliseconds(20))
         }
     }
@@ -94,15 +107,21 @@ final class DictationHost: NSObject, NSMenuDelegate {
         }
     }
 
-    private func type(_ text: String) throws {
-        guard let session = session(), let app else { return }
-        if !session.saysPassword(text) { recent.add(text) }
-        guard app == NSWorkspace.shared.frontmostApplication else {
+    private func type(_ text: DictatedText) throws {
+        guard let session = dictating, let app else { return }
+        let isInFront = app == frontmost()
+        if text.isPassword {
+            // Anywhere else everybody could read it.
+            guard isInFront, session.inPasswordField(app.processIdentifier) else { throw DictationError.passwordField }
+            return try session.typeDictated(text.words, into: app, isPassword: true)
+        }
+        recent.add(text.words)
+        guard isInFront else {
             // Typed now, the words would land somewhere else.
-            Self.copy(text)
+            copy(text.words)
             return apply(.statusText("\(DictationError.otherApp)"))
         }
-        try session.typeDictated(text, into: app)
+        try session.typeDictated(text.words, into: app)
         if let notice = session.dictationNotice(controller.way) { apply(.statusText(notice)) }
     }
 
@@ -110,12 +129,12 @@ final class DictationHost: NSObject, NSMenuDelegate {
         guard let text = recent.last else { return apply(.statusText("\(DictationError.nothingYet)")) }
         Task {
             await Self.untilModifiersAreUp()
-            guard let app = NSWorkspace.shared.frontmostApplication else { return }
+            guard let app = frontmost() else { return }
             do { try session()?.typeDictated(text, into: app) } catch { apply(.statusText("\(error)")) }
         }
     }
 
-    private static func copy(_ text: String) {
+    private static func copyToClipboard(_ text: String) {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
     }
@@ -129,6 +148,7 @@ final class DictationHost: NSObject, NSMenuDelegate {
     }
 
     private func show(_ phase: DictationController.Phase) {
+        if phase == .idle { dictating = nil }
         switch phase {
         case .recording: play("Tink")
         case .writing: play("Pop")
@@ -181,7 +201,7 @@ final class DictationHost: NSObject, NSMenuDelegate {
     }
 
     @objc private func copyItem(_ item: NSMenuItem) {
-        if let text = item.representedObject as? String { Self.copy(text) }
+        if let text = item.representedObject as? String { copy(text) }
     }
 
     @objc private func clear() { recent.clear() }

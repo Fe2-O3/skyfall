@@ -12,9 +12,9 @@ final class DictationController {
 
     /// `words` were said along with "dictate".
     var begin: (_ way: DictationWay, _ words: String) throws -> Void = { _, _ in }
-    var end: () async throws -> String = { "" }
+    var end: () async throws -> DictatedText = { DictatedText(words: "") }
     var cancel: () -> Void = {}
-    var type: (String) throws -> Void = { _ in }
+    var type: (DictatedText) throws -> Void = { _ in }
     var onPhase: (Phase) -> Void = { _ in }
     var onProblem: (String) -> Void = { _ in }
     /// A short press goes on without the key.
@@ -43,7 +43,7 @@ final class DictationController {
         case .released: release()
         case .cancelled:
             tapsAgain = false
-            if way == .hold { giveUp() }
+            if way == .hold { giveUpRecording() }
         }
     }
 
@@ -93,18 +93,30 @@ final class DictationController {
         writing = Task {
             do {
                 let text = try await end()
-                if text.isEmpty { onProblem("\(DictationError.noWords)") } else { try type(text) }
-            } catch { onProblem("\(error)") }
+                // Given up: the phase may belong to the next one already.
+                if Task.isCancelled { return }
+                if text.words.isEmpty { onProblem("\(DictationError.noWords)") } else { try type(text) }
+            } catch {
+                if Task.isCancelled { return }
+                onProblem("\(error)")
+            }
             phase = .idle
             onPhase(.idle)
         }
     }
 
-    /// Type nothing. False when there was nothing to give up.
+    /// For another key: words that are already being written are still wanted.
+    func giveUpRecording() {
+        if phase == .recording { giveUp() }
+    }
+
+    /// Type nothing, also when the words are being written. False when there
+    /// was nothing to give up.
     @discardableResult
     func giveUp() -> Bool {
         timer?.cancel()
-        guard phase == .recording else { return false }
+        guard phase != .idle else { return false }
+        writing?.cancel()
         cancel()
         phase = .idle
         onPhase(.idle)

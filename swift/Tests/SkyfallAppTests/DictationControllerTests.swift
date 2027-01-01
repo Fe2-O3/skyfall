@@ -32,6 +32,16 @@ struct DictationKeyTests {
         #expect(watcher.note(isKeyDown: false, keyCode: 61, flags: down.union(.command)) == nil)
     }
 
+    @Test("A click with the key held is a shortcut too, any other click is nothing")
+    func click() {
+        var watcher = DictationKeyWatcher(.modifier(.rightOption))
+        #expect(watcher.noteClick() == nil)
+        #expect(watcher.note(isKeyDown: false, keyCode: 61, flags: down) == .pressed)
+        #expect(watcher.noteClick() == .cancelled)
+        #expect(watcher.note(isKeyDown: false, keyCode: 61, flags: []) == nil)
+        #expect(watcher.noteClick() == nil)
+    }
+
     @Test("Every modifier can be the key, each side on its own")
     func everyModifier() {
         #expect(Set(DictationModifier.allCases.map(\.keyCode)).count == DictationModifier.allCases.count)
@@ -83,8 +93,8 @@ struct DictationKeyTests {
         let it = DictationController(shortest: .milliseconds(20), longest: .seconds(5))
         it.begin = { way, words in log.lines.append(way == .hold ? "begin" : "begin \(way) \(words)") }
         it.cancel = { log.lines.append("cancel") }
-        it.end = { log.lines.append("end"); return text }
-        it.type = { log.lines.append("type \($0)") }
+        it.end = { log.lines.append("end"); return DictatedText(words: text) }
+        it.type = { log.lines.append("type \($0.words)") }
         it.onProblem = { log.lines.append("problem \($0)") }
         return it
     }
@@ -114,6 +124,26 @@ struct DictationKeyTests {
         #expect(it.phase == .idle)
     }
 
+    @Test("Esc also stops the writing, another key does not", arguments: [true, false])
+    func whileWriting(esc: Bool) async throws {
+        let log = Log(), it = controller(log)
+        it.end = {
+            // A model does not notice that it was cancelled.
+            await Task.detached { try? await Task.sleep(for: .milliseconds(50)) }.value
+            return DictatedText(words: "old words")
+        }
+        it.note(.pressed)
+        try await Task.sleep(for: .milliseconds(40))
+        it.note(.released)
+        let old = try #require(it.writing)
+        if esc { #expect(it.giveUp()) } else { it.note(.pressed); it.note(.cancelled) }
+        if esc { it.start(.tap) }
+        await old.value
+        #expect(log.lines == (esc ? ["begin", "cancel", "begin tap "] : ["begin", "type old words"]))
+        #expect(it.phase == (esc ? .recording : .idle))
+        it.giveUp()
+    }
+
     @Test func saysWhenNothingWasHeard() async throws {
         let log = Log(), it = controller(log, hears: "")
         it.note(.pressed)
@@ -136,8 +166,8 @@ struct DictationKeyTests {
     func stuckKey() async throws {
         let log = Log()
         let it = DictationController(shortest: .milliseconds(10), longest: .milliseconds(30))
-        it.end = { "Hello" }
-        it.type = { log.lines.append($0) }
+        it.end = { DictatedText(words: "Hello") }
+        it.type = { log.lines.append($0.words) }
         it.note(.pressed)
         for _ in 0..<100 where log.lines.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(log.lines == ["Hello"])

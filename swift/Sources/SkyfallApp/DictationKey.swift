@@ -174,6 +174,12 @@ struct DictationKeyWatcher {
         isHeld = true
         return .pressed
     }
+
+    /// ⌘-click and the like. Without the key held a click is nothing to it.
+    mutating func noteClick() -> Edge? {
+        defer { isHeld = false }
+        return isHeld ? .cancelled : nil
+    }
 }
 
 /// What the person presses while a key is recorded. A modifier counts when it

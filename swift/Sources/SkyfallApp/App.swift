@@ -1109,6 +1109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     // Esc while acting, and the global stop hotkey.
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    private var globalMouseMonitor: Any?
+    private var localMouseMonitor: Any?
     private var lastEsc: Date?
     private var dictation: DictationHost?
 
@@ -1353,6 +1355,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startSession(demo: Bool) {
+        // The old session has the microphone of a dictation.
+        dictation?.controller.giveUp()
         (driver as? RealSession)?.stopAgentTask()
         eventTask?.cancel()
         voicePreview?.cancel()
@@ -1542,6 +1546,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func stopRequest() {
+        dictation?.controller.giveUp()
         replySpeaker.stop()
         session?.globalStop()
     }
@@ -1769,6 +1774,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return self?.handleEscapeKey(modifiers: event.modifierFlags) ?? false
             }
             return consumed ? nil : event
+        }
+        // On their own: a mouse event has no key code, and asking for one throws.
+        let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        globalMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: clicks) { [weak self] _ in
+            MainActor.assumeIsolated { self?.dictation?.handleClick() }
+        }
+        localMouseMonitor = NSEvent.addLocalMonitorForEvents(matching: clicks) { [weak self] event in
+            MainActor.assumeIsolated { self?.dictation?.handleClick() }
+            return event
         }
     }
 
@@ -2128,7 +2142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             pressed: { [weak self] in
                 // The Option of ⌥Space may be the dictation key.
-                self?.dictation?.controller.giveUp()
+                self?.dictation?.controller.giveUpRecording()
                 (self?.driver as? RealSession)?.setHoldToTalkPressed(true)
             }
         )

@@ -278,6 +278,7 @@
 "dictation.recording.voice" = "正在听写。停顿一下即可输入。按 Esc 取消。";
 "dictation.noWords" = "我没有听到任何内容。";
 "dictation.otherApp" = "另一个 App 来到了前台。你的话已复制：请按 ⌘V。";
+"dictation.passwordField" = "密码输入框已不在最前面。没有输入或复制任何内容。";
 "dictation.noCleanup" = "未经整理便已输入。Skyfall 的语言模型尚未就绪。";
 "dictation.error.busy" = "Skyfall 正在处理请求。请等它完成后再听写。";
 "dictation.error.noMicrophone" = "Skyfall 无法使用麦克风。请在“系统设置”›“隐私与安全性”›“麦克风”中允许。";

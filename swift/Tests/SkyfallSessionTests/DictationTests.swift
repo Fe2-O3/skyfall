@@ -35,8 +35,46 @@ struct DictationTests {
         #expect(BeforeCursor.text("\n").fit("See you.") == "See you.")
         #expect(BeforeCursor.text("(").fit("see you") == "see you")
         #expect(BeforeCursor.unknown.fit("one\ntwo\r\n") == "one two ")
+
         #expect(BeforeCursor.password.fit("open sesame") == "open sesame")
         #expect(BeforeCursor.unknown.fit(" \n") == "")
+    }
+
+    @Test("Chinese and Japanese get no spaces, Korean does")
+    func noSpaces() {
+        #expect(BeforeCursor.text("好").fit("世界") == "世界")
+        #expect(BeforeCursor.text("。").fit("你好") == "你好")
+        #expect(BeforeCursor.text("，").fit("Anna") == "Anna")
+        #expect(BeforeCursor.unknown.fit("你好。") == "你好。")
+        #expect(BeforeCursor.unknown.fit("こんにちは") == "こんにちは")
+        #expect(BeforeCursor.text("요").fit("네") == " 네")
+        #expect(BeforeCursor.nothing.fit("I use 微信 daily") == "I use 微信 daily")
+        #expect(DictationSpaces.join(["", "你好。", "世界"]) == "你好。世界")
+        #expect(DictationSpaces.join(["Hello", "", "there."]) == "Hello there.")
+        #expect(DictationSpaces.join(["안녕", "하세요"]) == "안녕 하세요")
+    }
+
+    @Test("Paragraphs are not pasted where every line would run", arguments: [
+        ("Terminal", "com.apple.Terminal", false), ("iTerm2", "com.googlecode.iterm2", false),
+        ("Code", "com.microsoft.VSCode", false), ("Notes", "com.apple.Notes", true),
+    ])
+    func terminal(name: String, id: String, pastes: Bool) {
+        #expect(DictationPaste.isNeeded(for: "ls\nrm x", name: name, bundleId: id) == pastes)
+        #expect(!DictationPaste.isNeeded(for: "ls", name: name, bundleId: id))
+        #expect(BeforeCursor.unknown.fit("ls\nrm x") == "ls rm x ")
+    }
+
+    @Test("A voice after the words were written down, but not the noise of the room")
+    func goesOn() {
+        func goesOn(_ levels: [Float], after count: Int) -> Bool {
+            let window = DictationAudio.rate / 10
+            return DictationAudio.goesOn(after: count * window, in: levels.flatMap { [Float](repeating: $0, count: window) })
+        }
+        let pause = [Float](repeating: 0.004, count: 15)
+        #expect(goesOn([0.1, 0.1] + pause + [0.004, 0.1, 0.1], after: 17))
+        #expect(!goesOn([0.1, 0.1] + pause + [0.004, 0.005, 0.004], after: 17))
+        #expect(!goesOn([0.1, 0.1] + pause, after: 17))
+        #expect(!DictationAudio.goesOn(after: .max, in: [Float](repeating: 0.1, count: 3200)))
     }
 
     @MainActor @Test("Paragraphs are pasted, and the person's clipboard comes back")

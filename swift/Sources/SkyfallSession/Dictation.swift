@@ -18,6 +18,9 @@ public enum DictationError: Error, Equatable, CustomStringConvertible {
     case nothingYet
     /// The words are on the clipboard.
     case otherApp
+    /// They were said into a password field, and it is no longer there.
+    case passwordField
+    case microphoneFailed(String)
 
     public var description: String {
         switch self {
@@ -29,6 +32,8 @@ public enum DictationError: Error, Equatable, CustomStringConvertible {
         case .noWords: "I didn\u{2019}t hear any words."
         case .nothingYet: "There is no dictation to type yet."
         case .otherApp: "Another app came to the front. Your words are copied: press \u{2318}V."
+        case .passwordField: "The password field is no longer in front. Nothing was typed or copied."
+        case .microphoneFailed(let why): "microphone failed to start (\(why))"
         }
     }
 }
@@ -41,6 +46,36 @@ public enum DictationWay: String, Sendable {
     case tap
     /// Without a key, until a pause.
     case voice
+}
+
+/// What was said, and whether a password field had the keyboard meanwhile. Such
+/// words are only ever typed into one: no history, no clipboard, no model.
+public struct DictatedText: Equatable, Sendable {
+    public let words: String
+    public let isPassword: Bool
+
+    public init(words: String, isPassword: Bool = false) {
+        (self.words, self.isPassword) = (words, isPassword)
+    }
+}
+
+/// Chinese and Japanese put no spaces between words. Korean does.
+enum DictationSpaces {
+    static func join(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.reduce("") { text, part in text + (isNeeded(between: text.last, and: part.first) ? " " : "") + part }
+    }
+
+    static func isNeeded(between last: Character?, and next: Character?) -> Bool {
+        guard let last, let next else { return false }
+        return !last.isWhitespace && !hasNone(last) && !hasNone(next)
+    }
+
+    /// Also for their full-width punctuation.
+    static func hasNone(_ character: Character) -> Bool {
+        character.unicodeScalars.contains {
+            $0.properties.isIdeographic || (0x3000...0x30FF).contains($0.value) || (0xFF00...0xFFEF).contains($0.value)
+        }
+    }
 }
 
 /// "Hey Skyfall, dictate", and "stop dictating" at the end.
@@ -118,6 +153,19 @@ enum DictationAudio {
         return Double(loud) * 100
     }
 
+    /// True when a voice stands out after the first `count` samples, from the
+    /// noise of the room just before and since.
+    static func goesOn(after count: Int, in samples: [Float]) -> Bool {
+        let window = rate / 10
+        guard samples.count - window >= count else { return false }
+        func levels(_ range: Range<Int>) -> [Float] {
+            stride(from: range.upperBound, through: range.lowerBound + window, by: -window).map { level(samples[$0 - window..<$0]) }
+        }
+        let since = levels(count..<samples.count)
+        guard let quietest = (levels(max(0, count - rate * 3 / 2)..<count) + since).min() else { return false }
+        return since.contains { $0 > max(quietest * 3, 0.0015) }
+    }
+
     /// Models lose words in long recordings. So a long one is cut, each time
     /// at the quietest place near the end.
     static func pieces(_ samples: [Float], longest: Int = 25 * rate) -> [[Float]] {
@@ -170,8 +218,8 @@ struct LiveDictation {
             settled.append(try await transcribe(piece))
             start += piece.count
         }
-        let words = (settled + [try await transcribe(pieces[pieces.count - 1])]).filter { !$0.isEmpty }
-        return words.isEmpty ? nil : words.joined(separator: " ")
+        let words = DictationSpaces.join(settled + [try await transcribe(pieces[pieces.count - 1])])
+        return words.isEmpty ? nil : words
     }
 }
 
@@ -188,13 +236,15 @@ enum BeforeCursor: Equatable {
     /// a terminal that would send it.
     func fit(_ text: String) -> String {
         let words = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        guard !words.isEmpty else { return "" }
-        return switch self {
-        case .nothing, .password: words
-        case .text(let last): last.isWhitespace || "([{\"'\u{201C}\u{2018}/@#".contains(last) ? words : " " + words
         // The next sentence must not stick to this one.
-        case .unknown: words + " "
-        }
+        if self == .unknown, let last = words.last, !DictationSpaces.hasNone(last) { return words + " " }
+        return gap(before: words) + words
+    }
+
+    /// The space between the text that is there and `words`.
+    func gap(before words: String) -> String {
+        guard case .text(let last) = self, !"([{\"'\u{201C}\u{2018}/@#".contains(last) else { return "" }
+        return DictationSpaces.isNeeded(between: last, and: words.first) ? " " : ""
     }
 
     static func read(pid: pid_t) -> BeforeCursor {
@@ -231,6 +281,11 @@ enum BeforeCursor: Equatable {
 
 /// Text with paragraphs is pasted: typed line breaks would send a chat message.
 @MainActor enum DictationPaste {
+    /// Not in a terminal, nor in an editor, which has one: every line would run.
+    nonisolated static func isNeeded(for text: String, name: String?, bundleId: String?) -> Bool {
+        text.contains(where: \.isNewline) && !isTerminalApp(name, bundleId: bundleId) && !runsCode(name: name, bundleId: bundleId)
+    }
+
     static func paste(_ text: String, to board: NSPasteboard = .general, press: (KeyCombo) -> Void) {
         let before = (board.pasteboardItems ?? []).map { item in
             let copy = NSPasteboardItem()

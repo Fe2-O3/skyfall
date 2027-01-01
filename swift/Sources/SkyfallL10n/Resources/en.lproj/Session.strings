@@ -278,6 +278,7 @@
 "dictation.recording.voice" = "Dictating. Pause to type it. Esc cancels.";
 "dictation.noWords" = "I didn’t hear any words.";
 "dictation.otherApp" = "Another app came to the front. Your words are copied: press ⌘V.";
+"dictation.passwordField" = "The password field is no longer in front. Nothing was typed or copied.";
 "dictation.noCleanup" = "Typed without cleanup. Skyfall’s language model isn’t ready.";
 "dictation.error.busy" = "Skyfall is busy with a request. Dictate when it is done.";
 "dictation.error.noMicrophone" = "Skyfall can’t use the microphone. Allow it in System Settings › Privacy & Security › Microphone.";
