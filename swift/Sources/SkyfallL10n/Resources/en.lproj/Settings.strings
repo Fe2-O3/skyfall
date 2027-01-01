@@ -517,6 +517,11 @@
 "dictation.record.press" = "Press a key…";
 "dictation.record.refused" = "Use one modifier key alone, an F key, or a key with two modifiers.";
 "dictation.record.taken" = "Another shortcut already uses that. Try another one.";
+"dictation.wait" = "Pause that ends dictation";
+"dictation.wait.detail" = "When you start it by voice. With the key, it ends when you let go.";
+"dictation.wait.short" = "0.5 seconds";
+"dictation.wait.normal" = "1.5 seconds";
+"dictation.wait.long" = "3 seconds";
 "dictation.sounds" = "Sounds";
 "dictation.sounds.detail" = "One when it starts and one when it ends, when you don’t hold the key.";
 "dictation.words.title" = "Your words";

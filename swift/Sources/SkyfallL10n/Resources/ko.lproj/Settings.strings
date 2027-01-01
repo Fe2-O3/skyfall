@@ -517,6 +517,11 @@
 "dictation.record.press" = "키를 누르세요…";
 "dictation.record.refused" = "보조 키 하나, F 키, 또는 보조 키 두 개와 다른 키를 함께 사용하세요.";
 "dictation.record.taken" = "다른 단축키가 이미 사용 중입니다. 다른 키를 눌러 보세요.";
+"dictation.wait" = "받아쓰기를 끝내는 멈춤";
+"dictation.wait.detail" = "음성으로 시작했을 때 적용됩니다. 키를 누르고 있었다면 손을 뗄 때 끝납니다.";
+"dictation.wait.short" = "0.5초";
+"dictation.wait.normal" = "1.5초";
+"dictation.wait.long" = "3초";
 "dictation.sounds" = "소리";
 "dictation.sounds.detail" = "키를 누르고 있지 않을 때, 시작과 끝에 소리가 납니다.";
 "dictation.words.title" = "내 단어";

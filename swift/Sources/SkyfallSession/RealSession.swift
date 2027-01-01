@@ -1492,18 +1492,27 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         // What the listener still has of "dictate" must not become a request.
         if way != .hold { await voice.reset() }
         var live = LiveDictation(after: before)
-        var pause = DictationPause(after: before, nowMs: uptimeMs())
-        var isEnding = false, misses = false, said: String?, wentOnAfter: String?
+        var pause = DictationPause(after: before, wait: voiceSettings.dictationWait, nowMs: uptimeMs())
+        var isEnding = false, isQuiet = false, misses = false, said: String?, wentOnAfter: String?
         let spellings = DictationWords.saved()
         if !before.isEmpty, !withLock({ dictatesPassword }) { send(.dictated(spellings.fix(before))) }
         while true {
-            try? await Task.sleep(for: .milliseconds(300))
+            // Once the voice has stopped the person waits.
+            try? await Task.sleep(for: .milliseconds(isQuiet ? 100 : 300))
             let start = live.start
             guard !Task.isCancelled, let samples = withLock({ dictated.map { Array($0.dropFirst(start)) } }) else { return }
             // An error is told at the end: then the words are really missing.
             let takenMs = uptimeMs()
+            let quietMs = way == .voice ? DictationAudio.quietMs(samples) : nil
+            isQuiet = said != nil && quietMs.map { $0 > 0 } ?? false
+            // All that was said is written down already, with a bit of silence.
+            let isWritten = isQuiet && !misses && quietMs.map { quiet in
+                live.last >= start + samples.count - Int((quiet - 300) * Double(DictationAudio.rate) / 1000)
+            } ?? false
             var words: String?
-            do { words = try await live.words(in: samples, transcribe: { try await voice.transcribe($0) }) } catch { misses = true }
+            if !isWritten {
+                do { words = try await live.words(in: samples, transcribe: { try await voice.transcribe($0) }) } catch { misses = true }
+            }
             guard !Task.isCancelled else { return }
             // Nobody else may read a password.
             let isPassword = notePasswordField(of: NSWorkspace.shared.frontmostApplication)
@@ -1511,7 +1520,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             if let words, !isPassword { send(.dictated(spellings.fix(words))) }
             guard way == .voice else { continue }
             if let words { (said, misses) = (words, false) }
-            let step = pause.step(words, quietMs: DictationAudio.quietMs(samples), nowMs: takenMs)
+            let step = pause.step(words, quietMs: quietMs, nowMs: takenMs)
             if step == .over {
                 let known = start + samples.count, words = said ?? before
                 let isTold = DictationCommand.withoutEnd(words) != nil

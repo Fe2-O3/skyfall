@@ -205,7 +205,7 @@ struct DictationCommandTests {
         #expect(DictationCommand.withoutEnd("I had to stop dictating because it rained") == nil)
     }
 
-    @Test("A pause is when the words no longer change")
+    @Test("A pause is as long as chosen, without the voice or without new words")
     func pause() {
         func steps(_ heard: [(String?, Double)], after words: String = "") -> [DictationPause.Step] {
             var pause = DictationPause(after: words, nowMs: 0)
@@ -213,19 +213,26 @@ struct DictationCommandTests {
         }
         // At 8500 only the punctuation changed, so nobody spoke.
         #expect(steps([
-            (nil, 6000), ("See you", 7600), ("See you.", 8500), ("See you at two.", 8700), (nil, 9400), (nil, 9600), (nil, 10200),
-        ]) == [.talking, .talking, .ending, .talking, .talking, .ending, .over])
+            (nil, 6000), (nil, 7400), ("See you", 7600), ("See you.", 8500), ("See you at two.", 8700), (nil, 9400), (nil, 9600), (nil, 10200),
+        ]) == [.talking, .ending, .talking, .ending, .talking, .talking, .ending, .over])
         #expect(steps([(nil, 8000)]) == [.over])
         // All of it was said along with "dictate".
         #expect(steps([(nil, 1500)], after: "Dear Anna, thank you.") == [.over])
         #expect(steps([("Fine, stop dictating.", 0)]) == [.over])
         // The last word is understood before it is over. Noise alone does not go on for ever.
-        func spoken(_ looks: [(quietMs: Double, nowMs: Double)]) -> [DictationPause.Step] {
-            var pause = DictationPause(after: "See you", nowMs: 0)
+        func spoken(_ wait: DictationWait, _ looks: [(quietMs: Double?, nowMs: Double)]) -> [DictationPause.Step] {
+            var pause = DictationPause(after: "See you", wait: wait, nowMs: 0)
             return looks.map { pause.step(nil, quietMs: $0.quietMs, nowMs: $0.nowMs) }
         }
-        #expect(spoken([(0, 400), (900, 1300), (1500, 1900)]) == [.talking, .ending, .over])
-        #expect(spoken([(0, 1000), (0, 1900), (0, 2500)]) == [.talking, .ending, .over])
+        #expect(spoken(.short, [(0, 400), (400, 1300), (500, 1400)]) == [.talking, .talking, .over])
+        #expect(spoken(.short, [(0, 1000), (0, 2400), (0, 2500)]) == [.talking, .talking, .over])
+        #expect(spoken(.short, [(nil, 900), (nil, 1000)]) == [.talking, .over])
+        #expect(spoken(.normal, [(700, 1000), (800, 1100), (1500, 1800)]) == [.talking, .ending, .over])
+        #expect(spoken(.long, [(1500, 1800), (2300, 2600), (3000, 3300)]) == [.talking, .ending, .over])
+        // Words that come late do not make it longer.
+        var late = DictationPause(wait: .short, nowMs: 0)
+        #expect(late.step("See you", quietMs: 300, nowMs: 2000) == .talking)
+        #expect(late.step("See you at two", quietMs: 500, nowMs: 2200) == .over)
     }
 
     @Test("How long the voice has stopped, over the noise of the room")
@@ -238,6 +245,8 @@ struct DictationCommandTests {
         #expect(quiet([0.02, 0.02, 0.02, 0.02]) == nil)
         #expect(quiet([0.0001, 0.001, 0.0001]) == nil)
         #expect(quiet([]) == nil)
+        // As long as the longest pause.
+        #expect(quiet([0.1] + [Float](repeating: 0.004, count: 30)) == DictationWait.long.ms)
     }
 
     @Test func wordsSaidWithTheCommandComeFirst() async throws {

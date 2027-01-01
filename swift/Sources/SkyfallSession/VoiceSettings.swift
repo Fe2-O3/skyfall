@@ -53,6 +53,7 @@ public struct VoiceSettings {
     public static let ignoresMacSoundKey = "skyfall.ignoresMacSound"
     public static let voiceInputKey = "skyfall.voiceInput"
     public static let dictationCleanupKey = "skyfall.dictationCleanup"
+    public static let dictationWaitKey = "skyfall.dictationWait"
     public static let inputDeviceKey = "skyfall.inputDevice"
     public static let speechLanguageKey = "skyfall.speechLanguage"
     public static let replyEngineKey = "skyfall.replyEngine"
@@ -124,6 +125,10 @@ public struct VoiceSettings {
     public var voiceInput: Bool {
         get { defaults.object(forKey: Self.voiceInputKey) as? Bool ?? true }
         nonmutating set { defaults.set(newValue, forKey: Self.voiceInputKey) }
+    }
+
+    public var dictationWait: DictationWait {
+        defaults.string(forKey: Self.dictationWaitKey).flatMap(DictationWait.init) ?? .normal
     }
 
     /// Tidy dictated words with the app's model before typing them.

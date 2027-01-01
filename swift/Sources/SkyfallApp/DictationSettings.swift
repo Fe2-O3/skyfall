@@ -14,6 +14,7 @@ struct DictationSection<Cleanup: View>: View {
     @AppStorage(DictationKey.pasteDefaultsKey) private var pasteKey = DictationKey.off
     @AppStorage(DictationHost.tapsKey) private var taps = false
     @AppStorage(DictationHost.soundsKey) private var sounds = true
+    @AppStorage(VoiceSettings.dictationWaitKey) private var wait = DictationWait.normal
 
     private func text(_ name: String) -> String { l10n.string("dictation." + name, table: .settings) }
 
@@ -28,6 +29,12 @@ struct DictationSection<Cleanup: View>: View {
                 Text(text("taps.detail"))
             }
             .disabled(key == .off)
+            Picker(selection: $wait) {
+                ForEach(DictationWait.allCases, id: \.self) { Text(text("wait." + $0.rawValue)).tag($0) }
+            } label: {
+                Text(text("wait"))
+                Text(text("wait.detail"))
+            }
             Toggle(isOn: $sounds) {
                 Text(text("sounds"))
                 Text(text("sounds.detail"))

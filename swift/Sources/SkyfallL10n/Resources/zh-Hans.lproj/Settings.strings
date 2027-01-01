@@ -517,6 +517,11 @@
 "dictation.record.press" = "请按键…";
 "dictation.record.refused" = "请使用单个修饰键、F 键，或两个修饰键加一个按键。";
 "dictation.record.taken" = "该快捷键已被占用。请换一个。";
+"dictation.wait" = "结束听写的停顿";
+"dictation.wait.detail" = "用语音开始时适用。按住按键时，松开即结束。";
+"dictation.wait.short" = "0.5 秒";
+"dictation.wait.normal" = "1.5 秒";
+"dictation.wait.long" = "3 秒";
 "dictation.sounds" = "声音";
 "dictation.sounds.detail" = "不按住按键时，开始和结束各响一声。";
 "dictation.words.title" = "你的词语";

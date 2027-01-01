@@ -98,19 +98,36 @@ enum DictationCommand {
     }
 }
 
-/// Tells that the person is done: the words no longer change and the voice has
-/// stopped. The sound alone does not tell, a room is never silent.
+/// How long a pause is that ends a dictation nobody holds a key for.
+public enum DictationWait: String, CaseIterable, Sendable {
+    case short, normal, long
+
+    var ms: Double {
+        switch self {
+        case .short: 500
+        case .normal: 1500
+        case .long: 3000
+        }
+    }
+}
+
+/// Tells that the person is done: the voice has stopped for a moment. Where it
+/// does not stand out from the room, the words no longer change.
 struct DictationPause {
     enum Step { case talking, ending, over }
 
     /// Longer before the first word. The bar says so before the end.
-    static let afterWords = 1500.0, beforeWords = 8000.0, warning = 700.0
+    static let beforeWords = 8000.0, warning = 700.0
+    /// At least, when only the words tell: they come a few at a time.
+    static let inNoise = 1000.0
     /// Sound without new words counts this long: a word that has begun, but not a passing car.
-    static let wordless = 1000.0
+    static let wordless = 2000.0
+    private let afterWords: Double
     private var words: String
     private var changedMs: Double
 
-    init(after words: String = "", nowMs: Double) {
+    init(after words: String = "", wait: DictationWait = .normal, nowMs: Double) {
+        afterWords = wait.ms
         self.words = Self.letters(words)
         changedMs = nowMs
     }
@@ -125,10 +142,18 @@ struct DictationPause {
             let letters = Self.letters(heard)
             if letters != words { (words, changedMs) = (letters, nowMs) }
         }
-        // A word is often understood before it is over.
-        let spokeMs = quietMs.map { max(changedMs, min(nowMs - $0, changedMs + Self.wordless)) } ?? changedMs
-        let left = (words.isEmpty ? Self.beforeWords : Self.afterWords) - (nowMs - spokeMs)
-        return left <= 0 ? .over : left <= Self.warning ? .ending : .talking
+        let spokeMs = quietMs.map { min(nowMs - $0, changedMs + Self.wordless) }
+        let left = if words.isEmpty {
+            Self.beforeWords - (nowMs - max(changedMs, spokeMs ?? changedMs))
+        } else if let spokeMs {
+            // The words may come well after the voice: that is no reason to wait longer.
+            afterWords - (nowMs - spokeMs)
+        } else {
+            max(afterWords, Self.inNoise) - (nowMs - changedMs)
+        }
+        if left <= 0 { return .over }
+        // A short pause would make the bar flicker.
+        return left <= Self.warning && (words.isEmpty || afterWords > Self.warning) ? .ending : .talking
     }
 }
 
@@ -146,7 +171,7 @@ enum DictationAudio {
     /// How long it has been quiet at the end. Nil when nothing in the last
     /// seconds stands out from the noise of the room.
     static func quietMs(_ samples: [Float]) -> Double? {
-        let window = rate / 10, recent = samples.suffix(rate * 5 / 2)
+        let window = rate / 10, recent = samples.suffix(rate * 4)
         let ends = Array(stride(from: recent.endIndex, through: recent.startIndex + window, by: -window))
         let levels = ends.map { level(recent[$0 - window..<$0]) }
         guard let quietest = levels.min(), let loud = levels.firstIndex(where: { $0 > max(quietest * 3, 0.0015) }) else { return nil }
@@ -196,7 +221,8 @@ struct LiveDictation {
     /// Where the sound begins that still has to be written down again.
     private(set) var start = 0
     private var settled: [String]
-    private var last = 0
+    /// Where the sound ended that was written down last.
+    private(set) var last = 0
     private let longest: Int
 
     /// `words` were said before the recording.
