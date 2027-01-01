@@ -173,14 +173,33 @@ struct DictationCommandTests {
             var pause = DictationPause(after: words, nowMs: 0)
             return heard.map { pause.step($0.0, nowMs: $0.1) }
         }
-        // At 9000 only the punctuation changed, so nobody spoke.
+        // At 8500 only the punctuation changed, so nobody spoke.
         #expect(steps([
-            (nil, 6000), ("See you", 7500), ("See you.", 9000), ("See you at two.", 9900), (nil, 11000), (nil, 11300), (nil, 12900),
+            (nil, 6000), ("See you", 7600), ("See you.", 8500), ("See you at two.", 8700), (nil, 9400), (nil, 9600), (nil, 10200),
         ]) == [.talking, .talking, .ending, .talking, .talking, .ending, .over])
         #expect(steps([(nil, 8000)]) == [.over])
         // All of it was said along with "dictate".
-        #expect(steps([(nil, 3000)], after: "Dear Anna, thank you.") == [.over])
+        #expect(steps([(nil, 1500)], after: "Dear Anna, thank you.") == [.over])
         #expect(steps([("Fine, stop dictating.", 0)]) == [.over])
+        // The last word is understood before it is over. Noise alone does not go on for ever.
+        func spoken(_ looks: [(quietMs: Double, nowMs: Double)]) -> [DictationPause.Step] {
+            var pause = DictationPause(after: "See you", nowMs: 0)
+            return looks.map { pause.step(nil, quietMs: $0.quietMs, nowMs: $0.nowMs) }
+        }
+        #expect(spoken([(0, 400), (900, 1300), (1500, 1900)]) == [.talking, .ending, .over])
+        #expect(spoken([(0, 1000), (0, 1900), (0, 2500)]) == [.talking, .ending, .over])
+    }
+
+    @Test("How long the voice has stopped, over the noise of the room")
+    func quiet() {
+        func quiet(_ levels: [Float]) -> Double? {
+            DictationAudio.quietMs(levels.flatMap { [Float](repeating: $0, count: DictationAudio.rate / 10) })
+        }
+        #expect(quiet([0.1, 0.1, 0.004, 0.004, 0.004]) == 300)
+        #expect(quiet([0.1, 0.004, 0.004, 0.05]) == 0)
+        #expect(quiet([0.02, 0.02, 0.02, 0.02]) == nil)
+        #expect(quiet([0.0001, 0.001, 0.0001]) == nil)
+        #expect(quiet([]) == nil)
     }
 
     @Test func wordsSaidWithTheCommandComeFirst() async throws {

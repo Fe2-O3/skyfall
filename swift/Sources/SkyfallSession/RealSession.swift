@@ -565,6 +565,8 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
     private var dictationWay = DictationWay.hold
     /// Said along with "dictate".
     private var dictatedBefore = ""
+    /// Everything that was said, when a pause ended it.
+    private var dictatedWords: String?
     /// The last seconds of sound, and when "dictate" was over: who goes on
     /// talking while it is being understood loses no word.
     private var lastSound: [Float] = []
@@ -1434,7 +1436,7 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             guard request == nil else { return (true, false) }
             let missed = dictateSaidMs.map { Int((uptimeMs() - $0) * Double(DictationAudio.rate) / 1000) } ?? 0
             (dictated, dictationWay, dictatedBefore) = (Array(lastSound.suffix(way == .voice ? max(missed, 0) : 0)), way, words)
-            dictateSaidMs = nil
+            (dictateSaidMs, dictatedWords) = (nil, nil)
             return (false, mic != nil || micStarting)
         }
         if busy { throw DictationError.busy }
@@ -1453,12 +1455,12 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         if way == .hold { try? await Task.sleep(for: .milliseconds(300)) }
         guard !Task.isCancelled, await loadVoice(), let voice = withLock({ voiceSession }) else { return }
         // Now, not when the person is done and waits for the words.
-        if voiceSettings.cleansDictation { warmModel() }
+        if voiceSettings.cleansDictation { practiseCleanup() }
         // What the listener still has of "dictate" must not become a request.
         if way != .hold { await voice.reset() }
         var live = LiveDictation(after: before)
         var pause = DictationPause(after: before, nowMs: uptimeMs())
-        var isEnding = false
+        var isEnding = false, misses = false, said: String?
         let spellings = DictationWords.saved()
         if !before.isEmpty, !saysPassword(before) { send(.dictated(spellings.fix(before))) }
         while true {
@@ -1466,13 +1468,20 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
             let start = live.start
             guard !Task.isCancelled, let samples = withLock({ dictated.map { Array($0.dropFirst(start)) } }) else { return }
             // An error is told at the end: then the words are really missing.
-            let words = try? await live.words(in: samples, transcribe: { try await voice.transcribe($0) })
+            let takenMs = uptimeMs()
+            var words: String?
+            do { words = try await live.words(in: samples, transcribe: { try await voice.transcribe($0) }) } catch { misses = true }
             guard !Task.isCancelled else { return }
             // Nobody else may read a password.
             if let words, !saysPassword(words) { send(.dictated(spellings.fix(words))) }
             guard way == .voice else { continue }
-            let step = pause.step(words, nowMs: uptimeMs())
-            if step == .over { return send(.dictationPaused) }
+            if let words { (said, misses) = (words, false) }
+            let step = pause.step(words, quietMs: DictationAudio.quietMs(samples), nowMs: takenMs)
+            if step == .over {
+                // All of it is written down: nothing was said since.
+                withLock { dictatedWords = misses ? nil : said }
+                return send(.dictationPaused)
+            }
             if isEnding != (step == .ending) {
                 isEnding.toggle()
                 send(.dictationEnding(isEnding))
@@ -1503,6 +1512,10 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
 
     /// The key is up: what was said, or "" when it was nothing.
     public func endDictation() async throws -> String {
+        if let said = withLock({ dictatedWords }) {
+            _ = takeDictated()
+            return await tidied(DictationCommand.withoutEnd(said) ?? said)
+        }
         // The last word is still on its way from the microphone.
         try? await Task.sleep(for: .milliseconds(200))
         let live = withLock { liveDictation }
@@ -1546,12 +1559,23 @@ public final class RealSession: SessionDriver, @unchecked Sendable {
         return try modelWork.withLock { try model.generate(prompt, maxTokens: maxTokens) }
     }
 
+    /// The built-in model loads parts of itself with its first answer, which
+    /// takes seconds. So it gives one while the person still talks.
+    private func practiseCleanup() {
+        warmModel()
+        Task.detached(priority: .userInitiated) { [weak self] in
+            guard let self, let model = await warmedModelOrWaiting() else { return }
+            let prompt = ModelCleanup.prompt(for: "um see you at at noon", corrects: false)
+            _ = modelWork.withLock { try? model.generate(prompt, maxTokens: 16) }
+        }
+    }
+
     public func cancelDictation() { _ = takeDictated() }
 
     private func takeDictated() -> [Float] {
         withLock { liveDictation }?.cancel()
         let (samples, own) = withLock { () -> ([Float], MicSource?) in
-            defer { (dictated, dictationMic) = (nil, nil) }
+            defer { (dictated, dictationMic, dictatedWords) = (nil, nil, nil) }
             return (dictated ?? [], dictationMic)
         }
         if let own {

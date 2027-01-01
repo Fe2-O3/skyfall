@@ -63,13 +63,15 @@ enum DictationCommand {
     }
 }
 
-/// Tells that the person is done from the words: they no longer change. The
-/// sound alone does not, a room is never silent.
+/// Tells that the person is done: the words no longer change and the voice has
+/// stopped. The sound alone does not tell, a room is never silent.
 struct DictationPause {
     enum Step { case talking, ending, over }
 
-    /// Time to think, and longer before the first word. The bar says so before the end.
-    static let afterWords = 3000.0, beforeWords = 8000.0, warning = 1700.0
+    /// Longer before the first word. The bar says so before the end.
+    static let afterWords = 1500.0, beforeWords = 8000.0, warning = 700.0
+    /// Sound without new words counts this long: a word that has begun, but not a passing car.
+    static let wordless = 1000.0
     private var words: String
     private var changedMs: Double
 
@@ -80,13 +82,17 @@ struct DictationPause {
 
     private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
 
-    mutating func step(_ heard: String?, nowMs: Double) -> Step {
+    /// `nowMs` is when the sound was taken, not when a slow model was done with
+    /// it. `quietMs` is from `DictationAudio.quietMs`.
+    mutating func step(_ heard: String?, quietMs: Double? = nil, nowMs: Double) -> Step {
         if let heard {
             if DictationCommand.withoutEnd(heard) != nil { return .over }
             let letters = Self.letters(heard)
             if letters != words { (words, changedMs) = (letters, nowMs) }
         }
-        let left = (words.isEmpty ? Self.beforeWords : Self.afterWords) - (nowMs - changedMs)
+        // A word is often understood before it is over.
+        let spokeMs = quietMs.map { max(changedMs, min(nowMs - $0, changedMs + Self.wordless)) } ?? changedMs
+        let left = (words.isEmpty ? Self.beforeWords : Self.afterWords) - (nowMs - spokeMs)
         return left <= 0 ? .over : left <= Self.warning ? .ending : .talking
     }
 }
@@ -100,6 +106,16 @@ enum DictationAudio {
         return stride(from: 0, to: samples.count, by: window).contains {
             level(samples[$0..<min($0 + window, samples.count)]) > 0.0015
         }
+    }
+
+    /// How long it has been quiet at the end. Nil when nothing in the last
+    /// seconds stands out from the noise of the room.
+    static func quietMs(_ samples: [Float]) -> Double? {
+        let window = rate / 10, recent = samples.suffix(rate * 5 / 2)
+        let ends = Array(stride(from: recent.endIndex, through: recent.startIndex + window, by: -window))
+        let levels = ends.map { level(recent[$0 - window..<$0]) }
+        guard let quietest = levels.min(), let loud = levels.firstIndex(where: { $0 > max(quietest * 3, 0.0015) }) else { return nil }
+        return Double(loud) * 100
     }
 
     /// Models lose words in long recordings. So a long one is cut, each time
